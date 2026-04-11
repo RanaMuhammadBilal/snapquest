@@ -19,7 +19,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<ProfileProvider>(context, listen: false).getProfileOnce();
     });
-
   }
 
   void _showSignOutDialog(BuildContext context) {
@@ -93,7 +92,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // --- 2. THE LONG-PRESS PICTURE MODAL ---
   // --- 2. THE LONG-PRESS PICTURE MODAL ---
   void _showProfilePicOverlay(String? imageUrl) {
     showGeneralDialog(

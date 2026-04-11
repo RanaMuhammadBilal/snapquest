@@ -12,6 +12,7 @@ class SignUpProvider extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
+    required String username,
     File? profilePic,
   }) async {
     try {
@@ -39,7 +40,7 @@ class SignUpProvider extends ChangeNotifier {
         userId: user.id,
         name: name,
         email: email,
-        avatarUrl: avatarUrl,
+        avatarUrl: avatarUrl, username: username,
       );
 
       error = null;

@@ -36,6 +36,41 @@ class UiHelper {
       ),
     );
   }
+  // 🛠️ DEDICATED USERNAME TEXT FIELD
+  Widget customTextFieldUsername({
+    required Icon icon,
+    required TextEditingController controller,
+    required String hint,
+    double width = 300,
+    Function(String)? onChanged, // Added to detect typing
+    Widget? suffix,              // Added to show the checkmark/spinner
+  }) {
+    return SizedBox(
+      width: width,
+      child: CupertinoTextField(
+        controller: controller,
+        placeholder: hint,
+        onChanged: onChanged, // Wires up the live check
+        autocorrect: false,   // Crucial for usernames so the phone doesn't "fix" them
+        textCapitalization: TextCapitalization.none, // Usernames are usually lowercase
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        prefix: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: icon,
+        ),
+        suffix: suffix != null
+            ? Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: suffix,
+        )
+            : null,
+        decoration: BoxDecoration(
+          color: CupertinoColors.systemGrey6,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
   Widget customTextFieldOtp({
     VoidCallback? onSuffixIconTap,
     required Widget icon, // Changed to Widget to allow flexible icons

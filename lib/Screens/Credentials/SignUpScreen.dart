@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
@@ -10,6 +11,8 @@ import 'package:mailer/smtp_server/gmail.dart';
 import '../../Provider/SignUpProvider.dart';
 import '../../HomeScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
+
+import '../../SupabaseService.dart';
 
 class SignUpScreen extends StatefulWidget {
   @override
@@ -29,12 +32,16 @@ class SignUpScreenState extends State<SignUpScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final otpController = TextEditingController();
+  final usernameController = TextEditingController();
 
   String? _generatedOtp;
   bool _isSendingOtp = false;
   bool _otpSent = false;
   bool _isVerifyingOtp = false;
   bool? _isOtpValid;
+  Timer? _debounce;
+  bool _isCheckingUsername = false;
+  bool? _isUsernameAvailable;
 
   @override
   void initState() {
@@ -49,7 +56,36 @@ class SignUpScreenState extends State<SignUpScreen> {
   void dispose() {
     // Always dispose controllers and listeners
     emailController.dispose();
+    usernameController.dispose();
+    _debounce?.cancel(); //
     super.dispose();
+  }
+  void _onUsernameChanged(String value) {
+    if (value.isEmpty) {
+      setState(() {
+        _isUsernameAvailable = null;
+        _isCheckingUsername = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isCheckingUsername = true;
+      _isUsernameAvailable = null;
+    });
+
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+
+    // Wait 500ms after the user stops typing before hitting the database
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      final isAvailable = await SupabaseService().isUsernameAvailable(value);
+      if (mounted) {
+        setState(() {
+          _isUsernameAvailable = isAvailable;
+          _isCheckingUsername = false;
+        });
+      }
+    });
   }
 
   // ---------------- HELPER DIALOG ----------------
@@ -128,10 +164,12 @@ class SignUpScreenState extends State<SignUpScreen> {
   // ---------------- SIGNUP ENABLE LOGIC ----------------
   bool get canSignUp =>
       nameController.text.isNotEmpty &&
+          usernameController.text.isNotEmpty &&
+          _isUsernameAvailable == true && // Must be available!
           emailController.text.isNotEmpty &&
           passwordController.text.isNotEmpty &&
           passwordController.text == confirmPasswordController.text &&
-          check && // Terms & Conditions
+          check &&
           _isOtpValid == true;
 
   @override
@@ -195,6 +233,27 @@ class SignUpScreenState extends State<SignUpScreen> {
                         icon: const Icon(CupertinoIcons.person),
                         controller: nameController,
                         hint: "Name",
+                      ),
+                      const SizedBox(height: 15),
+
+                      // 🛠️ THE NEW LIVE USERNAME FIELD
+                      UiHelper().customTextFieldUsername(
+                        icon: const Icon(CupertinoIcons.at),
+                        controller: usernameController,
+                        hint: "Username",
+                        onChanged:  _onUsernameChanged ,
+                        // Add this to your customTextField if it supports suffixes,
+                        // or wrap it in a Stack to position the icon on the right!
+                        suffix: Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: _isCheckingUsername
+                              ? const CupertinoActivityIndicator(radius: 8)
+                              : _isUsernameAvailable == true
+                              ? const Icon(CupertinoIcons.check_mark_circled_solid, color: CupertinoColors.activeGreen, size: 20)
+                              : _isUsernameAvailable == false
+                              ? const Icon(CupertinoIcons.clear_circled_solid, color: CupertinoColors.destructiveRed, size: 20)
+                              : const SizedBox.shrink(),
+                        ),
                       ),
                       const SizedBox(height: 15),
 
@@ -301,6 +360,7 @@ class SignUpScreenState extends State<SignUpScreen> {
                             await signUpProvider.signUp(
                               name: nameController.text,
                               email: emailController.text,
+                              username: usernameController.text.trim(),
                               password: passwordController.text,
                               profilePic: profileImage,
                             );

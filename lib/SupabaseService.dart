@@ -59,13 +59,16 @@ class SupabaseService {
     required String userId,
     required String name,
     required String email,
-    String? avatarUrl, // This should be the full URL from getPublicUrl
+    required String username, // New required parameter
+    String? avatarUrl,
   }) async {
     await supabase.from('profiles').insert({
       'id': userId,
       'name': name,
       'email': email,
+      'username': username.toLowerCase(), // Always store in lowercase
       'avatar_url': avatarUrl,
+      'created_at': DateTime.now().toIso8601String(),
     });
   }
 
@@ -122,4 +125,19 @@ class SupabaseService {
 
     return response;
   }
+  Future<bool> isUsernameAvailable(String username) async {
+    try {
+      final response = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('username', username.toLowerCase())
+          .maybeSingle();
+
+      // If response is null, the username is available!
+      return response == null;
+    } catch (e) {
+      return false; // Assume unavailable on error
+    }
+  }
+
 }
