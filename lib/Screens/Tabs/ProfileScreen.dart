@@ -19,6 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<ProfileProvider>(context, listen: false).getProfileOnce();
     });
+
   }
 
   void _showSignOutDialog(BuildContext context) {
