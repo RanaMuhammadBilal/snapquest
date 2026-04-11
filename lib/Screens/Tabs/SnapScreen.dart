@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -18,8 +19,8 @@ class SnapScreen extends StatefulWidget {
 class _SnapScreenState extends State<SnapScreen> {
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
+  int _selectedCameraIndex = 0;
 
-  // 🛠️ 1. Added a Controller to manually command the sheet
   final DraggableScrollableController _sheetController = DraggableScrollableController();
 
   // Gallery State
@@ -31,6 +32,35 @@ class _SnapScreenState extends State<SnapScreen> {
   bool _hasPermissions = false;
   bool _isCameraFullScreen = false;
 
+  // Flash State
+  FlashMode _flashMode = FlashMode.off;
+
+  // Camera Flip State
+  bool _isFlipping = false;
+
+  // AR & Beauty State
+  bool _showFilters = false;
+  bool _showStickers = false;
+  bool _isBeautyMode = false;
+  int _selectedFilterIndex = 0;
+
+  // Modern Sticker State
+  String? _selectedLiveSticker;
+  Offset _stickerPosition = const Offset(150, 300);
+  double _stickerScale = 1.0;
+  double _baseStickerScale = 1.0;
+  bool _isDraggingSticker = false;
+  bool _isHoveringTrash = false;
+  final List<String> _availableStickers = ["🐶", "😎", "👑", "✨", "❤️", "🔥", "🎉", "👽", "🦋", "🌈"];
+
+  final List<Map<String, dynamic>> _filters = [
+    {"name": "Normal", "matrix": <double>[1.0,0.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,0.0, 0.0,0.0,1.0,0.0,0.0, 0.0,0.0,0.0,1.0,0.0]},
+    {"name": "Vivid", "matrix": <double>[1.2,0.0,0.0,0.0,0.0, 0.0,1.2,0.0,0.0,0.0, 0.0,0.0,1.2,0.0,0.0, 0.0,0.0,0.0,1.0,0.0]},
+    {"name": "B&W", "matrix": <double>[0.21,0.72,0.07,0.0,0.0, 0.21,0.72,0.07,0.0,0.0, 0.21,0.72,0.07,0.0,0.0, 0.0,0.0,0.0,1.0,0.0]},
+    {"name": "Warm", "matrix": <double>[1.2,0.0,0.0,0.0,10.0, 0.0,1.0,0.0,0.0,0.0, 0.0,0.0,0.8,0.0,0.0, 0.0,0.0,0.0,1.0,0.0]},
+    {"name": "Cool", "matrix": <double>[0.8,0.0,0.0,0.0,0.0, 0.0,0.9,0.0,0.0,0.0, 0.0,0.0,1.3,0.0,0.0, 0.0,0.0,0.0,1.0,0.0]},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -38,44 +68,168 @@ class _SnapScreenState extends State<SnapScreen> {
   }
 
   Future<void> _initializePermissionsAndSetup() async {
-    Map<Permission, PermissionStatus> statuses = await [
+    await [
       Permission.camera,
       Permission.photos,
       Permission.storage,
     ].request();
 
-    if (statuses[Permission.camera]!.isGranted || statuses[Permission.photos]!.isGranted) {
-      setState(() => _hasPermissions = true);
-      _initCamera();
-      _fetchGalleryFolders();
+    final hasCamera = await Permission.camera.isGranted;
+    final hasPhotos = await Permission.photos.isGranted || await Permission.storage.isGranted;
+
+    if (hasCamera && hasPhotos) {
+      if (mounted) setState(() => _hasPermissions = true);
+      await _initCamera();
+      await _fetchGalleryFolders();
+    } else {
+      if (mounted) setState(() => _hasPermissions = false);
     }
   }
 
   Future<void> _initCamera() async {
     _cameras = await availableCameras();
-    if (_cameras != null && _cameras!.isNotEmpty) {
-      _cameraController = CameraController(
-        _cameras![0],
-        ResolutionPreset.high,
-        enableAudio: false,
-      );
+    if (_cameras == null || _cameras!.isEmpty) return;
 
-      await _cameraController!.initialize();
-      if (mounted) setState(() => _isCameraInitialized = true);
+    final controller = CameraController(
+      _cameras![_selectedCameraIndex],
+      ResolutionPreset.high,        // medium is more stable on TECNO/MediaTek
+      enableAudio: false,
+    );
+
+    try {
+      await controller.initialize();
+      await controller.setFlashMode(_flashMode);
+
+      if (mounted) {
+        setState(() {
+          _cameraController = controller;
+          _isCameraInitialized = true;
+        });
+      }
+    } catch (e) {
+      debugPrint("Camera Init Error: $e");
     }
   }
 
-  Future<void> _takePhoto() async {
-    if (!_cameraController!.value.isInitialized) return;
+// FIXED & SIMPLIFIED: Safe camera switching for TECNO / MediaTek devices
+  Future<void> _switchCamera() async {
+    if (_cameras == null || _cameras!.length < 2 || _isFlipping || _cameraController == null) {
+      return;
+    }
 
-    final XFile photo = await _cameraController!.takePicture();
-    _goToPreview(File(photo.path));
+    try {
+      setState(() => _isFlipping = true);
+
+      // 1. Dispose current controller safely
+      final oldController = _cameraController;
+      _cameraController = null;   // Important: null it immediately
+
+      await oldController?.dispose();
+
+      // 2. Give MediaTek hardware time to release the camera pipe (this is the key fix)
+      await Future.delayed(const Duration(milliseconds: 400));
+
+      // 3. Switch index
+      _selectedCameraIndex = _selectedCameraIndex == 0 ? 1 : 0;
+
+      // 4. Create and initialize new controller
+      final newController = CameraController(
+        _cameras![_selectedCameraIndex],
+        ResolutionPreset.high,
+        enableAudio: false,
+
+      );
+
+      await newController.initialize();
+
+      // Safe flash mode (front camera may not support it)
+      try {
+        await newController.setFlashMode(_flashMode);
+      } catch (_) {}
+
+      // 5. Update state
+      if (mounted) {
+        setState(() {
+          _cameraController = newController;
+        });
+      }
+
+    } catch (e) {
+      debugPrint("Camera Switch Error: $e");
+    } finally {
+      if (mounted) {
+        setState(() => _isFlipping = false);
+      }
+    }
   }
 
+  Future<void> _toggleFlash() async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+    FlashMode nextMode;
+    if (_flashMode == FlashMode.off) nextMode = FlashMode.auto;
+    else if (_flashMode == FlashMode.auto) nextMode = FlashMode.always;
+    else nextMode = FlashMode.off;
+    try {
+      await _cameraController!.setFlashMode(nextMode);
+      setState(() => _flashMode = nextMode);
+    } catch (_) {}
+  }
+
+  IconData _getFlashIcon() {
+    if (_flashMode == FlashMode.auto) return Icons.flash_auto;
+    if (_flashMode == FlashMode.always) return Icons.flash_on;
+    return Icons.flash_off;
+  }
+
+  Future<void> _takePhoto() async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) return;
+
+    try {
+      final XFile photo = await _cameraController!.takePicture();
+
+      File imageFile = File(photo.path);
+
+      // If it's the front camera → flip the saved image horizontally (most natural behavior)
+      if (_selectedCameraIndex == 1) {  // 1 = front camera (assuming index 0 is back)
+        imageFile = await _flipImageHorizontally(imageFile);
+      }
+
+      _goToPreview(imageFile);
+    } catch (e) {
+      debugPrint("Take Photo Error: $e");
+    }
+  }
+
+// Helper: Flip image horizontally (fixes front camera inversion)
+  Future<File> _flipImageHorizontally(File inputFile) async {
+    final bytes = await inputFile.readAsBytes();
+    final codec = await instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    final image = frame.image;
+
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    // Flip horizontally
+    canvas.scale(-1, 1);
+    canvas.drawImage(image, Offset(-image.width.toDouble(), 0), Paint());
+
+    final flippedImage = await recorder.endRecording().toImage(image.width, image.height);
+    final flippedBytes = await flippedImage.toByteData(format: ImageByteFormat.png);
+
+    final tempDir = await Directory.systemTemp.createTemp('flipped_');
+    final flippedFile = File('${tempDir.path}/flipped.jpg');
+    await flippedFile.writeAsBytes(flippedBytes!.buffer.asUint8List());
+
+    return flippedFile;
+  }
+
+  // 🛠️ BUG FIX 2: Added `hasAll: true` to force PhotoManager to fetch the "Recent" folder on Android 13/14
   Future<void> _fetchGalleryFolders() async {
     final PermissionState ps = await PhotoManager.requestPermissionExtend();
-    if (ps.isAuth) {
-      List<AssetPathEntity> albums = await PhotoManager.getAssetPathList(type: RequestType.image);
+    if (ps.isAuth || ps == PermissionState.limited) {
+      // hasAll: true ensures the main device gallery folder is loaded
+      final albums = await PhotoManager.getAssetPathList(type: RequestType.image, hasAll: true);
       if (albums.isNotEmpty) {
         setState(() {
           _albums = albums;
@@ -87,121 +241,302 @@ class _SnapScreenState extends State<SnapScreen> {
   }
 
   Future<void> _fetchMediaFromAlbum(AssetPathEntity album) async {
-    List<AssetEntity> media = await album.getAssetListPaged(page: 0, size: 60);
+    final media = await album.getAssetListPaged(page: 0, size: 60);
     setState(() => _mediaList = media);
   }
 
   void _goToPreview(File file) {
-    Navigator.push(
-      context,
-      CupertinoPageRoute(
-        builder: (context) => PostPreviewScreen(imageFile: file),
+    Navigator.push(context, CupertinoPageRoute(
+      builder: (context) => PostPreviewScreen(
+        imageFile: file,
+        colorMatrix: _filters[_selectedFilterIndex]["matrix"],
+        isBeautyMode: _isBeautyMode, // 👈 ADD THIS LINE
       ),
-    );
+    ));
   }
 
   @override
   void dispose() {
     _cameraController?.dispose();
-    _sheetController.dispose(); // 🛠️ Always dispose your controllers!
+    _sheetController.dispose();
     super.dispose();
+  }
+
+  Widget _buildSidebarTool(IconData icon, String label, VoidCallback onTap, {bool active = false}) {
+    return Column(
+      children: [
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: onTap,
+          child: ClipOval(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(
+                height: 50, width: 50,
+                color: active ? Colors.white : Colors.black26,
+                child: Icon(icon, color: active ? Colors.black : Colors.white, size: 24),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_hasPermissions) {
-      return const CupertinoPageScaffold(
-        child: Center(child: Text("Permissions required for Camera & Gallery")),
+    if (!_hasPermissions) return const CupertinoPageScaffold(child: Center(child: Padding(
+      padding: EdgeInsets.all(8.0),
+      child: Text("Please grant Camera and Photos permission in Settings."),
+    )));
+
+    // 1. The Base Layer (Live Cam)
+    Widget baseCameraLayer;
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      // 🛠️ Prevent stretching using FittedBox
+      baseCameraLayer = SizedBox.expand(
+        child: ClipRect(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: _cameraController!.value.previewSize?.height ?? 1,
+              height: _cameraController!.value.previewSize?.width ?? 1,
+              child: CameraPreview(_cameraController!),
+            ),
+          ),
+        ),
+      );
+    } else {
+      baseCameraLayer = Container(color: Colors.black);
+    }
+
+    // 2. Apply Beauty Mode
+    // Real Beauty Mode - Much Smoother Skin
+    if (_isBeautyMode) {
+      baseCameraLayer = Stack(
+        fit: StackFit.expand,
+        children: [
+          // 1. The sharp, original camera feed at the bottom
+          baseCameraLayer,
+
+          // 2. The "Glow & Whiten" layer overlaid on top
+          Opacity(
+            opacity: 0.45, // Adjust this between 0.3 and 0.6 for more/less smoothing
+            child: ImageFiltered(
+              // A stronger blur, but because it's semi-transparent, it acts as a smooth "bloom"
+              imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+              child: ColorFiltered(
+                // 🛠️ The "Skin Whitening" Matrix
+                // Boosts RGB uniformly for brightness, adds a slight blue tint to neutralize yellow/warm lighting for a fairer look
+                colorFilter: const ColorFilter.matrix(<double>[
+                  1.2,  0.0,  0.0,  0.0,  20.0, // Red
+                  0.0,  1.2,  0.0,  0.0,  20.0, // Green
+                  0.0,  0.0,  1.3,  0.0,  30.0, // Blue (Boosted higher for a cooler, whiter glow)
+                  0.0,  0.0,  0.0,  1.0,  0.0,  // Alpha
+                ]),
+                child: baseCameraLayer,
+              ),
+            ),
+          ),
+        ],
       );
     }
 
+    // 3. Apply Filter Layer
+    baseCameraLayer = ColorFiltered(
+      colorFilter: ColorFilter.matrix(_filters[_selectedFilterIndex]["matrix"]),
+      child: baseCameraLayer,
+    );
+
     return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.black,
-      child: SafeArea(
-        bottom: false,
+        backgroundColor: Colors.black,
         child: Stack(
           children: [
-            // 1. TOP HALF: CAMERA PREVIEW
+            // 1. MAIN CAMERA VIEW
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              height: _isCameraFullScreen
-                  ? MediaQuery.of(context).size.height
-                  : MediaQuery.of(context).size.height * 0.5,
-              width: double.infinity,
-              child: _isCameraInitialized
-                  ? Stack(
-                fit: StackFit.expand,
-                children: [
-                  CameraPreview(_cameraController!),
-                  if (!_isCameraFullScreen)
+              height: _isCameraFullScreen ? MediaQuery.of(context).size.height : MediaQuery.of(context).size.height * 0.52,
+              child: ClipRRect(
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(_isCameraFullScreen ? 0 : 2)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    baseCameraLayer,
+
+                    // MODERN STICKER RENDERER
+                    if (_selectedLiveSticker != null)
+                      Positioned(
+                        left: _stickerPosition.dx,
+                        top: _stickerPosition.dy,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // Main Drag Area
+                            GestureDetector(
+                              onPanStart: (_) => setState(() => _isDraggingSticker = true),
+                              onPanUpdate: (details) {
+                                setState(() {
+                                  _stickerPosition += details.delta;
+                                  _isHoveringTrash = _stickerPosition.dy > MediaQuery.of(context).size.height - 200;
+                                });
+                              },
+                              onPanEnd: (_) {
+                                setState(() {
+                                  _isDraggingSticker = false;
+                                  if (_isHoveringTrash) _selectedLiveSticker = null;
+                                  _isHoveringTrash = false;
+                                });
+                              },
+                              child: Opacity(
+                                opacity: _isHoveringTrash ? 0.4 : 1.0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                      _selectedLiveSticker!,
+                                      style: TextStyle(fontSize: 60 * _stickerScale, height: 1.0)
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Top-Left: DELETE Button
+                            Positioned(
+                              top: -12, left: -12,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selectedLiveSticker = null),
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                                  child: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 16),
+                                ),
+                              ),
+                            ),
+
+                            // Bottom-Right: RESIZE Button
+                            Positioned(
+                              bottom: -12, right: -12,
+                              child: GestureDetector(
+                                onPanUpdate: (details) {
+                                  setState(() {
+                                    _stickerScale = (_stickerScale + (details.delta.dx + details.delta.dy) * 0.01).clamp(0.5, 4.0);
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                  child: const Icon(Iconsax.maximize_4_copy, color: Colors.black, size: 16),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Blur overlay effect during flip transition
+                    if (_isFlipping)
+                      BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                          child: Container(color: Colors.black26)
+                      ),
+
+                    // DYNAMIC TRASH CAN (Appears when dragging sticker)
+                    if (_isDraggingSticker)
+                      Positioned(
+                        bottom: 80,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            height: _isHoveringTrash ? 70 : 50,
+                            width: _isHoveringTrash ? 70 : 50,
+                            decoration: BoxDecoration(
+                                color: _isHoveringTrash ? Colors.red : Colors.black54,
+                                shape: BoxShape.circle
+                            ),
+                            child: Icon(CupertinoIcons.trash, color: Colors.white, size: _isHoveringTrash ? 32 : 24),
+                          ),
+                        ),
+                      ),
+
+                    // Top Controls (Exit & Full Screen Toggle)
                     Positioned(
-                      top: 16,
-                      left: 16,
-                      child: CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        onPressed: () => Navigator.pop(context),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(20),
+                      top: 50, left: 20, right: 20,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          if (!_isCameraFullScreen)
+                            GestureDetector(onTap: () => Navigator.pop(context), child: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 28)),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: () => setState(() => _isCameraFullScreen = !_isCameraFullScreen),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+                              child: Icon(_isCameraFullScreen ? Iconsax.arrow_down_1_copy : Iconsax.maximize_copy, color: Colors.white, size: 22),
+                            ),
                           ),
-                          child: const Icon(
-                            CupertinoIcons.xmark, // Native iOS close icon
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
+                        ],
                       ),
                     ),
 
-                  Positioned(
-                    top: 16,
-                    right: 16,
-                    child: CupertinoButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => setState(() => _isCameraFullScreen = !_isCameraFullScreen),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.black45,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(
-                          _isCameraFullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                          color: Colors.white,
+                    // Sidebar Tools (Filters, Stickers, Beauty)
+                    if (_isCameraFullScreen && !_showFilters && !_showStickers && !_isDraggingSticker)
+                      Positioned(
+                        right: 15, top: 120,
+                        child: Column(
+                          children: [
+                            _buildSidebarTool(Iconsax.magicpen_copy, "Filters", () => setState(() => _showFilters = true)),
+                            _buildSidebarTool(Iconsax.emoji_happy_copy, "Stickers", () => setState(() => _showStickers = true)),
+                            _buildSidebarTool(Iconsax.star_1_copy, "Beauty", () => setState(() => _isBeautyMode = !_isBeautyMode), active: _isBeautyMode),
+                          ],
                         ),
                       ),
-                    ),
-                  ),
 
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: GestureDetector(
-                        onTap: _takePhoto,
-                        child: Container(
-                          height: 70,
-                          width: 70,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            color: Colors.white.withAlpha(77),
-                          ),
+                    // Bottom Controls (Reverse, Snap, Flash)
+                    if (!_showFilters && !_showStickers && !_isDraggingSticker)
+                      Positioned(
+                        bottom: 30, left: 30, right: 30,
+                        child: Row(
+                          mainAxisAlignment: _isCameraFullScreen ?  MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
+                          children: [
+                            if(_isCameraFullScreen)
+                              GestureDetector(onTap: _switchCamera, child: const Icon(Iconsax.camera_copy, color: Colors.white, size: 32)),
+                            GestureDetector(
+                              onTap: _takePhoto,
+                              child: Container(
+                                height: 80, width: 80,
+                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 5)),
+                                child: Center(child: Container(height: 60, width: 60, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle))),
+                              ),
+                            ),
+                            if(_isCameraFullScreen)
+                              GestureDetector(onTap: _toggleFlash, child: Icon(_getFlashIcon(), color: Colors.white, size: 32)),
+                          ],
                         ),
                       ),
-                    ),
-                  )
-                ],
-              )
-                  : const Center(child: CupertinoActivityIndicator(color: Colors.white)),
+
+                    // Dynamic Filter Tray
+                    if (_showFilters) Positioned(bottom: 40, left: 0, right: 0, child: _buildFilterTray()),
+
+                    // Dynamic Sticker Tray
+                    if (_showStickers) Positioned(bottom: 40, left: 0, right: 0, child: _buildStickerTray()),
+                  ],
+                ),
+              ),
             ),
 
-            // 2. BOTTOM HALF: DRAGGABLE GALLERY
+            // 2. MODERN DRAGGABLE GALLERY
             if (!_isCameraFullScreen)
               DraggableScrollableSheet(
-                controller: _sheetController, // 🛠️ Attached the new controller here
+                controller: _sheetController,
                 initialChildSize: 0.48,
                 minChildSize: 0.48,
                 maxChildSize: 0.95,
@@ -209,18 +544,16 @@ class _SnapScreenState extends State<SnapScreen> {
                   return Container(
                     decoration: const BoxDecoration(
                       color: CupertinoColors.systemBackground,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(1)),
                     ),
                     child: Material(
                       type: MaterialType.transparency,
-                      // 🛠️ Changed back to Column so the header NEVER stretches!
                       child: Column(
                         children: [
                           // --- THE STATIC DRAGGABLE HEADER ---
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onVerticalDragUpdate: (details) {
-                              // 🛠️ Manually moves the sheet when the header is dragged
                               double newSize = _sheetController.size - (details.delta.dy / MediaQuery.of(context).size.height);
                               _sheetController.jumpTo(newSize.clamp(0.48, 0.95));
                             },
@@ -229,13 +562,11 @@ class _SnapScreenState extends State<SnapScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  // --- THE NEW MODERN DROPDOWN ---
                                   Expanded(
                                     child: DropdownButtonHideUnderline(
                                       child: DropdownButton<AssetPathEntity>(
                                         value: _selectedAlbum,
-                                        focusColor: Colors.transparent,   // ← Removes focus splash
-
+                                        focusColor: Colors.transparent,
                                         dropdownColor: Colors.white,
                                         borderRadius: BorderRadius.circular(16),
                                         elevation: 4,
@@ -268,8 +599,6 @@ class _SnapScreenState extends State<SnapScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 16),
-
-                                  // Little drag handle indicator
                                   Container(
                                     width: 40,
                                     height: 5,
@@ -288,7 +617,7 @@ class _SnapScreenState extends State<SnapScreen> {
                             child: _mediaList.isEmpty
                                 ? const Center(child: CupertinoActivityIndicator())
                                 : GridView.builder(
-                              controller: scrollController, // Grid handles its own bounce and sheet dragging
+                              controller: scrollController,
                               physics: const BouncingScrollPhysics(),
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 4,
@@ -314,46 +643,87 @@ class _SnapScreenState extends State<SnapScreen> {
                 },
               ),
           ],
+        )
+    );
+  }
+
+  Widget _buildFilterTray() {
+    return Column(
+      children: [
+        SizedBox(
+          height: 100,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _filters.length,
+            itemBuilder: (context, i) => GestureDetector(
+              onTap: () => setState(() => _selectedFilterIndex = i),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(
+                  children: [
+                    CircleAvatar(radius: 30, backgroundColor: _selectedFilterIndex == i ? Colors.white : Colors.white24, child: Text( _filters[i]["name"][0], style: const TextStyle(color: Colors.black))),
+                    const SizedBox(height: 4),
+                    Text(_filters[i]["name"], style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
+        CupertinoButton(child: const Text("Done", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)), onPressed: () => setState(() => _showFilters = false)),
+      ],
+    );
+  }
+
+  Widget _buildStickerTray() {
+    return Column(
+      children: [
+        SizedBox(
+          height: 80,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: _availableStickers.length,
+            itemBuilder: (context, i) => GestureDetector(
+              onTap: () => setState(() {
+                _selectedLiveSticker = _availableStickers[i];
+                _showStickers = false;
+                _stickerScale = 1.0;
+                _stickerPosition = Offset(MediaQuery.of(context).size.width / 2 - 30, MediaQuery.of(context).size.height / 3);
+              }),
+              child: Padding(padding: const EdgeInsets.all(8.0), child: Text(_availableStickers[i], style: const TextStyle(fontSize: 40))),
+            ),
+          ),
+        ),
+        CupertinoButton(child: const Text("Cancel", style: TextStyle(color: Colors.white)), onPressed: () => setState(() => _showStickers = false)),
+      ],
     );
   }
 }
 
-// Helper Widget to load Thumbnails super fast
+// Helper Widget
 class AssetThumbnail extends StatelessWidget {
   final AssetEntity asset;
   const AssetThumbnail({super.key, required this.asset});
-
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<int>?>(
-      future: asset.thumbnailDataWithSize(const ThumbnailSize(200, 200)),
-      builder: (_, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done && snapshot.data != null) {
-          return Image.memory(
-            Uint8List.fromList(snapshot.data!),
-            fit: BoxFit.cover,
-          );
-        }
-        return Container(color: CupertinoColors.systemGrey5);
-      },
+    return FutureBuilder<Uint8List?>(
+      future: asset.thumbnailData,
+      builder: (_, snap) => snap.hasData ? Image.memory(snap.data!, fit: BoxFit.cover) : Container(color: Colors.grey[200]),
     );
   }
 }
 
-// --- POST PREVIEW SCREEN ---
 class PostPreviewScreen extends StatefulWidget {
   final File imageFile;
-  const PostPreviewScreen({super.key, required this.imageFile});
-
+  final List<double> colorMatrix;
+  final bool isBeautyMode;
+  const PostPreviewScreen({super.key,this.isBeautyMode = false, required this.imageFile, required this.colorMatrix});
   @override
   State<PostPreviewScreen> createState() => _PostPreviewScreenState();
 }
 
 class _PostPreviewScreenState extends State<PostPreviewScreen> {
   late File _currentImage;
-
   @override
   void initState() {
     super.initState();
@@ -381,6 +751,38 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Widget previewImage = Image.file(_currentImage, fit: BoxFit.cover, width: double.infinity);
+
+    // 2. Apply Beauty Glow if active (👈 ADD THIS BLOCK)
+    if (widget.isBeautyMode) {
+      previewImage = Stack(
+        fit: StackFit.expand,
+        children: [
+          previewImage,
+          Opacity(
+            opacity: 0.45,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.matrix(<double>[
+                  1.2, 0.0, 0.0, 0.0, 20.0,
+                  0.0, 1.2, 0.0, 0.0, 20.0,
+                  0.0, 0.0, 1.3, 0.0, 30.0,
+                  0.0, 0.0, 0.0, 1.0, 0.0,
+                ]),
+                child: Image.file(_currentImage, fit: BoxFit.cover, width: double.infinity),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 3. Apply the Color Filter (Normal, Vivid, B&W, etc.)
+    previewImage = ColorFiltered(
+      colorFilter: ColorFilter.matrix(widget.colorMatrix),
+      child: previewImage,
+    );
     return CupertinoPageScaffold(
       backgroundColor: CupertinoColors.systemBackground,
       navigationBar: CupertinoNavigationBar(
@@ -389,7 +791,6 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
           padding: EdgeInsets.zero,
           child: const Text("Post", style: TextStyle(fontWeight: FontWeight.bold)),
           onPressed: () {
-            // TODO: Upload _currentImage to Supabase
             print("Uploading to Supabase...");
           },
         ),
@@ -398,9 +799,8 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
         child: Column(
           children: [
             Expanded(
-              child: Image.file(_currentImage, fit: BoxFit.cover, width: double.infinity),
+              child: previewImage,
             ),
-
             Container(
               height: 80,
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -420,15 +820,11 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                       ],
                     ),
                   ),
-
                   const Spacer(),
-
                   CupertinoButton.filled(
                     borderRadius: BorderRadius.circular(30),
                     child: const Text("Share Snap", style: TextStyle(fontWeight: FontWeight.w600)),
-                    onPressed: () {
-                      // TODO: Upload logic
-                    },
+                    onPressed: () {},
                   )
                 ],
               ),

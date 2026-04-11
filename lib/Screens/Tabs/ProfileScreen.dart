@@ -50,7 +50,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showCupertinoModalPopup(
       context: context,
       builder: (BuildContext context) => CupertinoActionSheet(
-        title: const Text('Change Profile Photo', style: TextStyle(fontSize: 16)),
+        // Slightly smaller, greyer title is standard for iOS
+        title: const Text(
+          'Change Profile Photo',
+          style: TextStyle(fontSize: 13, color: CupertinoColors.systemGrey),
+        ),
         actions: <CupertinoActionSheetAction>[
           CupertinoActionSheetAction(
             onPressed: () {
@@ -61,9 +65,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(CupertinoIcons.camera, color: Colors.black),
-                SizedBox(width: 10),
-                Text('Take Picture', style: TextStyle(color: Colors.black)),
+                // 🛠️ FIX: Explicitly size the icon to 22
+                Icon(CupertinoIcons.camera, color: Colors.black, size: 22),
+                SizedBox(width: 8),
+                // 🛠️ FIX: Explicitly size the text to 18 (Standard iOS Action Sheet size)
+                Text('Take Picture', style: TextStyle(color: Colors.black, fontSize: 18)),
               ],
             ),
           ),
@@ -76,9 +82,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(CupertinoIcons.photo, color: Colors.black),
-                SizedBox(width: 10),
-                Text('Choose from Gallery', style: TextStyle(color: Colors.black)),
+                Icon(CupertinoIcons.photo, color: Colors.black, size: 22),
+                SizedBox(width: 8),
+                Text('Choose from Gallery', style: TextStyle(color: Colors.black, fontSize: 18)),
               ],
             ),
           ),
@@ -86,12 +92,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: Colors.red)),
+          // 🛠️ FIX: Match the font size and add semi-bold weight for the cancel button
+          child: const Text('Cancel', style: TextStyle(color: Colors.red, fontSize: 18, fontWeight: FontWeight.w600)),
         ),
       ),
     );
   }
 
+  // --- 2. THE LONG-PRESS PICTURE MODAL ---
   // --- 2. THE LONG-PRESS PICTURE MODAL ---
   void _showProfilePicOverlay(String? imageUrl) {
     showGeneralDialog(
@@ -109,81 +117,92 @@ class _ProfileScreenState extends State<ProfileScreen> {
             return Material(
               type: MaterialType.transparency,
               child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // The Image Itself
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                      width: imageSize,
-                      height: imageSize,
-                      decoration: BoxDecoration(
-                        // 🛠️ THE FIX: Always use a rectangle, just animate the border radius!
-                        shape: BoxShape.rectangle,
-                        borderRadius: isSquare
-                            ? BorderRadius.circular(24) // Rounded square
-                            : BorderRadius.circular(imageSize / 2), // Perfect circle
-                        color: CupertinoColors.systemGrey5,
-                        image: imageUrl != null
-                            ? DecorationImage(
-                          image: NetworkImage(imageUrl),
-                          fit: BoxFit.cover,
-                        )
-                            : null,
-                      ),
-                      // Only show icon if there's no image
-                      child: imageUrl == null
-                          ? const Icon(CupertinoIcons.person, size: 80, color: Colors.grey)
-                          : null,
-                    ),
+                // 🛠️ Wrap in a SizedBox to perfectly contain the image and buttons
+                child: SizedBox(
+                  width: imageSize,
+                  height: imageSize,
+                  child: Stack(
+                    clipBehavior: Clip.none, // Allows buttons to sit slightly outside the border
+                    children: [
 
-                    // Shape Toggle Button (Medium Bottom Right)
-                    Positioned(
-                      bottom: 15,
-                      right: 90,
-                      child: GestureDetector(
-                        onTap: () => setState(() => isSquare = !isSquare),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: const BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isSquare ? CupertinoIcons.circle : CupertinoIcons.square,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Edit Button (Far Bottom Right)
-                    Positioned(
-                      bottom: 15,
-                      right: 15,
-                      child: GestureDetector(
-                        onTap: () {
-                          Navigator.pop(context); // Close the picture overlay first
-                          _showEditActionSheet(); // Then pop up the action sheet
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
+                      // 1. The Image Itself
+                      Positioned.fill(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
                           decoration: BoxDecoration(
-                            color: CupertinoColors.activeBlue,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
+                            shape: BoxShape.rectangle,
+                            borderRadius: isSquare
+                                ? BorderRadius.circular(24) // Rounded square
+                                : BorderRadius.circular(imageSize / 2), // Perfect circle
+                            color: CupertinoColors.systemGrey5,
+                            image: imageUrl != null
+                                ? DecorationImage(
+                              image: NetworkImage(imageUrl),
+                              fit: BoxFit.cover,
+                            )
+                                : null,
                           ),
-                          child: const Icon(
-                            CupertinoIcons.pencil,
-                            color: Colors.white,
-                            size: 24,
+                          child: imageUrl == null
+                              ? const Icon(CupertinoIcons.person, size: 80, color: Colors.grey)
+                              : null,
+                        ),
+                      ),
+
+                      // 2. Shape Toggle Button (Left Side)
+                      // 🛠️ AnimatedAlign smoothly glides the button as the border expands/shrinks
+                      AnimatedAlign(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                        // -0.75 puts it on the 45-degree curve of the circle. -1.05 puts it on the square corner.
+                        alignment: isSquare ? const Alignment(-1.05, 1.15) : const Alignment(-0.75, 0.95),
+                        child: GestureDetector(
+                          onTap: () => setState(() => isSquare = !isSquare),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white24, width: 1),
+                            ),
+                            child: Icon(
+                              isSquare ? CupertinoIcons.circle : CupertinoIcons.square,
+                              color: Colors.white,
+                              size: 24,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+
+                      // 3. Edit Button (Right Side)
+                      // 🛠️ Mirrors the exact mathematical alignment of the left button
+                      AnimatedAlign(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                        alignment: isSquare ? const Alignment(1.05, 1.15) : const Alignment(0.75, 0.95),
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.pop(context); // Close the picture overlay first
+                            _showEditActionSheet(); // Then pop up the action sheet
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: CupertinoColors.activeBlue,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.pencil,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    ],
+                  ),
                 ),
               ),
             );
@@ -192,7 +211,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
   }
-
   // --- HELPER: INSTAGRAM STATS COLUMN ---
   Widget _buildStatColumn(String label, String count) {
     return Column(
