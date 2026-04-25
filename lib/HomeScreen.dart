@@ -47,6 +47,7 @@ class HomeScreenState extends State<HomeScreen> {
         statusBarColor: Colors.transparent,
       ),
     );
+
     super.initState();
   }
 

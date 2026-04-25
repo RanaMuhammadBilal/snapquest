@@ -44,4 +44,8 @@ class ProfileProvider extends ChangeNotifier {
       print("Refresh error: $e");
     }
   }
+  void setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
 }

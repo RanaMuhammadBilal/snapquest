@@ -15,10 +15,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void initState() {
-    super.initState();
+
+    final provider = Provider.of<ProfileProvider>(context, listen: false);
+
+    provider.setLoading(true); // 👈 ADD THIS LINE
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ProfileProvider>(context, listen: false).getProfileOnce();
+      provider.getProfileOnce();
     });
+
+    super.initState();
   }
 
   void _showSignOutDialog(BuildContext context) {
@@ -50,7 +56,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showCupertinoModalPopup(
       context: context,
       builder: (BuildContext context) => CupertinoActionSheet(
-        // Slightly smaller, greyer title is standard for iOS
         title: const Text(
           'Change Profile Photo',
           style: TextStyle(fontSize: 13, color: CupertinoColors.systemGrey),
@@ -65,10 +70,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // 🛠️ FIX: Explicitly size the icon to 22
                 Icon(CupertinoIcons.camera, color: Colors.black, size: 22),
                 SizedBox(width: 8),
-                // 🛠️ FIX: Explicitly size the text to 18 (Standard iOS Action Sheet size)
                 Text('Take Picture', style: TextStyle(color: Colors.black, fontSize: 18)),
               ],
             ),
@@ -92,7 +95,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(context),
-          // 🛠️ FIX: Match the font size and add semi-bold weight for the cancel button
           child: const Text('Cancel', style: TextStyle(color: Colors.red, fontSize: 18, fontWeight: FontWeight.w600)),
         ),
       ),
@@ -100,31 +102,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- 2. THE LONG-PRESS PICTURE MODAL ---
-  // --- 2. THE LONG-PRESS PICTURE MODAL ---
   void _showProfilePicOverlay(String? imageUrl) {
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.85), // Premium dark blur effect
+      barrierColor: Colors.black.withOpacity(0.85),
       barrierDismissible: true,
       barrierLabel: "ProfilePic",
       pageBuilder: (context, animation, secondaryAnimation) {
-        bool isSquare = false; // Local state for the shape toggle
+        bool isSquare = false;
         return StatefulBuilder(
           builder: (context, setState) {
-            // Calculate size based on screen width
             final double imageSize = MediaQuery.of(context).size.width * 0.8;
 
             return Material(
               type: MaterialType.transparency,
               child: Center(
-                // 🛠️ Wrap in a SizedBox to perfectly contain the image and buttons
                 child: SizedBox(
                   width: imageSize,
                   height: imageSize,
                   child: Stack(
-                    clipBehavior: Clip.none, // Allows buttons to sit slightly outside the border
+                    clipBehavior: Clip.none,
                     children: [
-
                       // 1. The Image Itself
                       Positioned.fill(
                         child: AnimatedContainer(
@@ -133,8 +131,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.rectangle,
                             borderRadius: isSquare
-                                ? BorderRadius.circular(24) // Rounded square
-                                : BorderRadius.circular(imageSize / 2), // Perfect circle
+                                ? BorderRadius.circular(24)
+                                : BorderRadius.circular(imageSize / 2),
                             color: CupertinoColors.systemGrey5,
                             image: imageUrl != null
                                 ? DecorationImage(
@@ -149,12 +147,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
 
-                      // 2. Shape Toggle Button (Left Side)
-                      // 🛠️ AnimatedAlign smoothly glides the button as the border expands/shrinks
+                      // 2. Shape Toggle Button
                       AnimatedAlign(
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeInOut,
-                        // -0.75 puts it on the 45-degree curve of the circle. -1.05 puts it on the square corner.
                         alignment: isSquare ? const Alignment(-1.05, 1.15) : const Alignment(-0.75, 0.95),
                         child: GestureDetector(
                           onTap: () => setState(() => isSquare = !isSquare),
@@ -174,16 +170,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
 
-                      // 3. Edit Button (Right Side)
-                      // 🛠️ Mirrors the exact mathematical alignment of the left button
+                      // 3. Edit Button
                       AnimatedAlign(
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeInOut,
                         alignment: isSquare ? const Alignment(1.05, 1.15) : const Alignment(0.75, 0.95),
                         child: GestureDetector(
                           onTap: () {
-                            Navigator.pop(context); // Close the picture overlay first
-                            _showEditActionSheet(); // Then pop up the action sheet
+                            Navigator.pop(context);
+                            _showEditActionSheet();
                           },
                           child: Container(
                             padding: const EdgeInsets.all(12),
@@ -200,7 +195,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-
                     ],
                   ),
                 ),
@@ -211,26 +205,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
   }
+
   // --- HELPER: INSTAGRAM STATS COLUMN ---
-  Widget _buildStatColumn(String label, String count) {
+  /*Widget _buildStatColumn(String label, String count, {Color countColor = Colors.black}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           count,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: countColor),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w500),
+          style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+        ),
+      ],
+    );
+  }*/
+
+
+  Widget _buildStatColumn(String label, String value, {Color? valueColor, IconData? icon}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null)
+          Icon(icon, color: valueColor ?? Colors.black, size: 20),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? Colors.black,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
         ),
       ],
     );
   }
 
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context){
+    final profileNew = Provider.of<ProfileProvider>(context).userProfile;
+    final streakCount = profileNew?['streak_count']?.toString() ?? "12";
     return CupertinoPageScaffold(
       child: SafeArea(
         child: RefreshIndicator(
@@ -247,7 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             slivers: [
               SliverPersistentHeader(
                 floating: true,
-                delegate: CustomHeaderDelegate(title: 'Profile'), // Assuming this is from HomeScreen.dart
+                delegate: CustomHeaderDelegate(title: 'Profile'),
               ),
 
               Consumer<ProfileProvider>(
@@ -264,94 +286,167 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                   }
 
-                  final profile = provider.userProfile!;
+
 
                   // --- 3. INSTAGRAM STYLE PROFILE HEADER ---
                   return SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Top Row: Avatar + Stats
-                          Row(
+                      child: Card(
+                        elevation: 3,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        color: Colors.white,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Avatar with Long Press
-                              GestureDetector(
-                                onLongPress: () => _showProfilePicOverlay(profile['avatar_url']),
-                                child: Container(
-                                  padding: const EdgeInsets.all(3), // Border spacing
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: CupertinoColors.systemGrey4, width: 1.5),
+                              // Row: Avatar with Streak Badge + Stats
+                              Row(
+                                children: [
+                                  // Avatar with long-press and streak badge
+                                  GestureDetector(
+                                    onLongPress: () =>
+                                        _showProfilePicOverlay(profileNew?['avatar_url']),
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                                color: Colors.grey.shade300, width: 2),
+                                          ),
+                                          child: CircleAvatar(
+                                            radius: 42,
+                                            backgroundColor: Colors.grey.shade300,
+                                            backgroundImage: profileNew?['avatar_url'] != null
+                                                ? NetworkImage(profileNew?['avatar_url'])
+                                                : null,
+                                            child: profileNew?['avatar_url'] == null
+                                                ? const Icon(Icons.person,
+                                                size: 45, color: Colors.grey)
+                                                : null,
+                                          ),
+                                        ),
+                                        // 🔥 Streak Badge on avatar
+                                        Positioned(
+                                          right: -6,
+                                          bottom: -2,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.deepOrange,
+                                              borderRadius: BorderRadius.circular(20),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.deepOrange.withOpacity(0.4),
+                                                  blurRadius: 6,
+                                                  offset: const Offset(0, 2),
+                                                )
+                                              ],
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.local_fire_department,
+                                                    color: Colors.white, size: 16),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  streakCount,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  child: profile['avatar_url'] == null
-                                      ? const CircleAvatar(
-                                    radius: 40,
-                                    backgroundColor: CupertinoColors.systemGrey6,
-                                    child: Icon(CupertinoIcons.person, color: Colors.grey),
-                                  )
-                                      : CircleAvatar(
-                                    radius: 40,
-                                    backgroundImage: NetworkImage(profile['avatar_url']),
+                                  const SizedBox(width: 20),
+                                  // Stats Row
+                                  Expanded(
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        _buildStatColumn(
+                                          'Streak',
+                                          '$streakCount',
+                                          valueColor: Colors.deepOrange,
+                                          icon: Icons.local_fire_department,
+                                        ),
+                                        _buildStatColumn('Followers', '15'),
+                                        _buildStatColumn('Following', '1'),
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                              const SizedBox(width: 20),
-
-                              // Stats Row
-                              Expanded(
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    _buildStatColumn("Posts", "15"),
-                                    _buildStatColumn("Followers", "1.2M"),
-                                    _buildStatColumn("Following", "1"),
-                                  ],
-                                ),
+                              const SizedBox(height: 16),
+                              // Bio / Name & Email
+                              Text(
+                                profileNew?['name'] ?? 'Username',
+                                style: const TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                profileNew?['email'] ?? 'email@example.com',
+                                style: TextStyle(
+                                    fontSize: 14, color: Colors.grey.shade600),
+                              ),
+                              const SizedBox(height: 16),
+                              // Action Buttons (Modern pill + outlined)
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        // Edit profile action
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.black,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(30),
+                                        ),
+                                        elevation: 1,
+                                      ),
+                                      child: const Text('Edit Profile',
+                                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => _showSignOutDialog(context),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.red,
+                                        side: const BorderSide(color: Colors.red),
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(30),
+                                        ),
+                                      ),
+                                      child: const Text('Sign Out',
+                                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-
-                          // Bio Section
-                          Text(
-                            profile['name'] ?? '',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            profile['email'] ?? '',
-                            style: const TextStyle(fontSize: 14, color: Colors.black87),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Action Buttons
-                          Row(
-                            children: [
-                              Expanded(
-                                child: CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  color: CupertinoColors.systemGrey5,
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: const Text('Edit Profile', style: TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w600)),
-                                  onPressed: () {},
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  color: CupertinoColors.systemGrey5,
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: const Text('Sign Out', style: TextStyle(color: Colors.red, fontSize: 14, fontWeight: FontWeight.w600)),
-                                  onPressed: () => _showSignOutDialog(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                        ),
                       ),
                     ),
                   );
@@ -361,7 +456,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // --- 4. INSTAGRAM STICKY GRID TABS ---
               SliverPersistentHeader(
                 pinned: true,
-                delegate: GridTabDelegate(),
+                // 🛠️ Pass the counts down into the slider delegate
+                delegate: GridTabDelegate(postCount: 15, savedCount: 0),
               ),
 
               // --- 5. THE POSTS GALLERY GRID ---
@@ -373,7 +469,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                    // Placeholder for actual posts
                     return Container(
                       color: CupertinoColors.systemGrey5,
                       child: const Center(
@@ -381,7 +476,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     );
                   },
-                  childCount: 15, // Change this to provider.posts.length later
+                  childCount: 15,
                 ),
               ),
             ],
@@ -394,6 +489,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 // --- HELPER DELEGATE FOR STICKY GRID TABS ---
 class GridTabDelegate extends SliverPersistentHeaderDelegate {
+  final int postCount;
+  final int savedCount;
+
+  GridTabDelegate({this.postCount = 15, this.savedCount = 0});
+
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
@@ -406,8 +506,28 @@ class GridTabDelegate extends SliverPersistentHeaderDelegate {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                const Expanded(child: Icon(CupertinoIcons.square_grid_2x2, color: Colors.black, size: 26)),
-                Expanded(child: Icon(CupertinoIcons.person_crop_square, color: Colors.grey.shade400, size: 28)),
+                // 🛠️ Left Tab: Posts Icon + Count
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(CupertinoIcons.circle_grid_3x3, color: Colors.black, size: 24),
+                      const SizedBox(width: 6),
+                      Text('$postCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    ],
+                  ),
+                ),
+                // 🛠️ Right Tab: Saved/Bookmark Icon + Count
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(CupertinoIcons.bookmark, color: Colors.grey.shade400, size: 24),
+                      const SizedBox(width: 6),
+                      Text('$savedCount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.grey.shade400)),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -428,5 +548,6 @@ class GridTabDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => 48;
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => false;
+  // 🛠️ Changed to true so the numbers can dynamically update when you load them from Supabase later
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => true;
 }
