@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/SearchProvider.dart';
 import '../../HomeScreen.dart';
 import '../SubTabs/UserProfileScreen.dart';
@@ -22,7 +23,6 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  // 🛠️ Wait 500ms before hitting Supabase to save database reads
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
@@ -54,7 +54,6 @@ class _SearchScreenState extends State<SearchScreen> {
               delegate: CustomHeaderDelegate(title: 'Explore'),
             ),
 
-            // --- 1. SEARCH BAR ---
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -70,13 +69,10 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
 
-            // --- 2. LOADING SPINNER ---
             if (provider.isLoading)
               const SliverFillRemaining(
                 child: Center(child: CupertinoActivityIndicator()),
               )
-
-            // --- 3. LIVE SEARCH RESULTS ---
             else if (isSearching)
               SliverList(
                 delegate: SliverChildBuilderDelegate(
@@ -86,10 +82,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       user: user,
                       isRecent: false,
                       onTap: () {
-                        // 🛠️ Save to history when clicked!
                         provider.addRecentSearch(user);
-                        // TODO: Navigate to User Profile
-                        print("Navigate to profile of ${user['username']}");
                         FocusManager.instance.primaryFocus?.unfocus();
                         Navigator.push(
                           context,
@@ -103,8 +96,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   childCount: provider.searchResults.length,
                 ),
               )
-
-            // --- 4. RECENT SEARCHES (WHEN INPUT IS EMPTY) ---
             else if (provider.recentSearches.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
@@ -136,7 +127,6 @@ class _SearchScreenState extends State<SearchScreen> {
                               builder: (context) => UserProfileScreen(user: user),
                             ),
                           );
-                          print("Navigate to profile of ${user['username']}");
                         },
                         onRemove: () {
                           provider.removeRecentSearch(user['id']);
@@ -147,8 +137,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
               ]
-
-              // --- 5. EMPTY STATE ---
               else
                 const SliverFillRemaining(
                   hasScrollBody: false,
@@ -164,9 +152,9 @@ class _SearchScreenState extends State<SearchScreen> {
 }
 
 // ============================================================================
-// 🛠️ INSTAGRAM-STYLE USER TILE WIDGET
+// 🛠️ SMART USER TILE (Stateful to handle Toggle logic)
 // ============================================================================
-class UserSearchTile extends StatelessWidget {
+class UserSearchTile extends StatefulWidget {
   final Map<String, dynamic> user;
   final bool isRecent;
   final VoidCallback onTap;
@@ -181,19 +169,95 @@ class UserSearchTile extends StatelessWidget {
   });
 
   @override
+  State<UserSearchTile> createState() => _UserSearchTileState();
+}
+
+class _UserSearchTileState extends State<UserSearchTile> {
+  bool _isFollowing = false;
+  bool _isLoadingStatus = true;
+  bool _isActionLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Don't check follow status for the "Recent" list to save API calls,
+    // or keep it if you want real-time status in history too.
+    _checkFollowStatus();
+  }
+
+  // 🛠️ Check if we already follow this user
+  Future<void> _checkFollowStatus() async {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final targetUserId = widget.user['id'];
+
+    if (currentUserId == null || targetUserId == null || currentUserId == targetUserId) {
+      if (mounted) setState(() => _isLoadingStatus = false);
+      return;
+    }
+
+    try {
+      final response = await Supabase.instance.client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', currentUserId)
+          .eq('following_id', targetUserId)
+          .maybeSingle();
+
+      if (mounted) {
+        setState(() {
+          _isFollowing = response != null;
+          _isLoadingStatus = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingStatus = false);
+    }
+  }
+
+  // 🛠️ Toggle Follow/Unfollow
+  Future<void> _toggleFollow() async {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final targetUserId = widget.user['id'];
+
+    if (currentUserId == null || targetUserId == null) return;
+
+    setState(() => _isActionLoading = true);
+
+    try {
+      if (_isFollowing) {
+        await Supabase.instance.client.from('follows').delete()
+            .eq('follower_id', currentUserId)
+            .eq('following_id', targetUserId);
+        if (mounted) setState(() => _isFollowing = false);
+      } else {
+        await Supabase.instance.client.from('follows').insert({
+          'follower_id': currentUserId,
+          'following_id': targetUserId,
+        });
+        if (mounted) setState(() => _isFollowing = true);
+      }
+    } catch (e) {
+      debugPrint("Follow error: $e");
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final avatarUrl = user['avatar_url'];
-    final username = user['username'] ?? 'user';
-    final name = user['name'] ?? '';
+    final avatarUrl = widget.user['avatar_url'];
+    final username = widget.user['username'] ?? 'user';
+    final name = widget.user['name'] ?? '';
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final bool isMe = currentUserId == widget.user['id'];
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
         child: Row(
           children: [
-            // --- AVATAR ---
             CircleAvatar(
               radius: 24,
               backgroundColor: CupertinoColors.systemGrey5,
@@ -201,8 +265,6 @@ class UserSearchTile extends StatelessWidget {
               child: avatarUrl == null ? const Icon(CupertinoIcons.person, color: Colors.grey) : null,
             ),
             const SizedBox(width: 12),
-
-            // --- TEXT ---
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,24 +276,36 @@ class UserSearchTile extends StatelessWidget {
               ),
             ),
 
-            // --- TRAILING BUTTON (Follow or Remove) ---
-            if (isRecent)
+            if (widget.isRecent)
               GestureDetector(
-                onTap: onRemove,
+                onTap: widget.onRemove,
                 child: const Padding(
                   padding: EdgeInsets.all(8.0),
                   child: Icon(CupertinoIcons.clear, color: CupertinoColors.systemGrey, size: 20),
                 ),
               )
-            else
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-                minSize: 32,
-                color: CupertinoColors.activeBlue,
-                onPressed: () {
-                  // TODO: Implement Follow Logic here
-                },
-                child: const Text("Follow", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
+            else if (!isMe) // 🛠️ Don't show follow button on your own profile in search
+              SizedBox(
+                height: 32,
+                width: 100,
+                child: _isLoadingStatus
+                    ? const Center(child: CupertinoActivityIndicator(radius: 8))
+                    : CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  color: _isFollowing ? CupertinoColors.systemGrey5 : CupertinoColors.activeBlue,
+                  borderRadius: BorderRadius.circular(8),
+                  onPressed: _isActionLoading ? null : _toggleFollow,
+                  child: _isActionLoading
+                      ? const CupertinoActivityIndicator(radius: 7)
+                      : Text(
+                    _isFollowing ? "Following" : "Follow",
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: _isFollowing ? Colors.black : Colors.white
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
