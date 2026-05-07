@@ -203,4 +203,24 @@ class UiHelper {
       ),
     );
   }
+  Route slideInFromRight(Widget page) {
+    return PageRouteBuilder(
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const begin = Offset(1.0, 0.0); // 1.0 on X axis means starting off-screen to the right
+        const end = Offset.zero;        // 0.0 means center of the screen
+        const curve = Curves.easeInOutCubic; // Smooth iOS-like curve
+
+        var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+        var offsetAnimation = animation.drive(tween);
+
+        return SlideTransition(
+          position: offsetAnimation,
+          child: child,
+        );
+      },
+      // Optional: Make the transition last a tiny bit longer for a premium feel
+      transitionDuration: const Duration(milliseconds: 350),
+    );
+  }
 }

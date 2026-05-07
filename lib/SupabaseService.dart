@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'Screens/Credentials/SignUpScreen.dart';
+import 'main.dart';
 
 final supabase = Supabase.instance.client;
 
@@ -94,17 +96,29 @@ class SupabaseService {
   }*/
 
   // Sign Out
+
   Future<void> signOut(BuildContext context) async {
     try {
-      await supabase.auth.signOut();
-      // Use pushAndRemoveUntil to clear the stack so the user can't "Go Back" to the profile
-      Navigator.pushAndRemoveUntil(
-        context,
-        CupertinoPageRoute(builder: (context) => SignInScreen()), // Your Login Screen
-            (route) => false,
-      );
+      // 🛠️ FIX 1: Clear Focus to prevent the "FocusScopeNode" crash
+      // This tells the CupertinoTabScaffold to stop looking at the current tab.
+      FocusScope.of(context).unfocus();
+
+      // 🛠️ FIX 2: Sign out from Supabase
+      await Supabase.instance.client.auth.signOut();
+
+      // 🛠️ FIX 3: Clear Shared Preferences (History)
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('recent_searches');
+
+      // 🛠️ FIX 4: Small delay to let the UI finish its current frame
+      // then trigger the full app restart.
+      if (context.mounted) {
+        Future.delayed(const Duration(milliseconds: 100), () {
+          RestartWidget.restartApp(context);
+        });
+      }
     } catch (e) {
-      print("Error signing out: $e");
+      debugPrint("Sign out error: $e");
     }
   }
 

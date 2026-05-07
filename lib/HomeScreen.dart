@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
+import 'package:provider/provider.dart';
+
 import 'package:snap_quest/Screens/Tabs/ProfileScreen.dart';
 import 'package:snap_quest/Screens/Tabs/SnapScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
+import '../../Provider/NotificationProvider.dart';
 import 'Screens/Tabs/ActivityScreen.dart';
 import 'Screens/Tabs/HomeFeed.dart';
 import 'Screens/Tabs/SearchScreen.dart';
@@ -20,10 +23,7 @@ class HomeScreen extends StatefulWidget {
 
 class HomeScreenState extends State<HomeScreen> {
   final CupertinoTabController _controller = CupertinoTabController();
-
-  // 🛠️ 1. Create a ScrollController to track and move the Home Feed
   final ScrollController _homeScrollController = ScrollController();
-
   DateTime? currentBackPressTime;
 
   void setIndex(int index) {
@@ -35,7 +35,7 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _controller.dispose();
-    _homeScrollController.dispose(); // 🛠️ Dispose of it to prevent memory leaks
+    _homeScrollController.dispose();
     super.dispose();
   }
 
@@ -47,13 +47,11 @@ class HomeScreenState extends State<HomeScreen> {
         statusBarColor: Colors.transparent,
       ),
     );
-
     super.initState();
   }
 
   @override
   Widget build(BuildContext context) {
-    // 🛠️ 1. Wrap with ScaffoldMessenger to guarantee SnackBar support
     return ScaffoldMessenger(
       child: Scaffold(
         body: Builder(
@@ -63,13 +61,11 @@ class HomeScreenState extends State<HomeScreen> {
                 onPopInvokedWithResult: (bool didPop, dynamic) {
                   if (didPop) return;
 
-                  // SCENARIO 1: We are NOT on the Home Tab. -> Go to Home
                   if (_controller.index != 0) {
                     setIndex(0);
                     return;
                   }
 
-                  // SCENARIO 2: On Home Tab, but scrolled down -> Scroll to Top
                   if (_homeScrollController.hasClients && _homeScrollController.offset > 0) {
                     _homeScrollController.animateTo(
                       0.0,
@@ -79,18 +75,15 @@ class HomeScreenState extends State<HomeScreen> {
                     return;
                   }
 
-                  // SCENARIO 3: On Home Tab AND already at the top -> Exit Logic
                   DateTime now = DateTime.now();
-                  if (currentBackPressTime == null ||
-                      now.difference(currentBackPressTime!) > const Duration(seconds: 2)) {
-
+                  if (currentBackPressTime == null || now.difference(currentBackPressTime!) > const Duration(seconds: 2)) {
                     currentBackPressTime = now;
-                    // 🛠️ 2. This will now show perfectly above the tabs
                     UiHelper().showCustomSnackBar(innerContext, "Tap back again to leave SnapQuest");
                   } else {
                     SystemNavigator.pop();
                   }
                 },
+
                 child: CupertinoTabScaffold(
                   controller: _controller,
                   tabBar: CupertinoTabBar(
@@ -98,11 +91,57 @@ class HomeScreenState extends State<HomeScreen> {
                     activeColor: CupertinoColors.black,
                     inactiveColor: CupertinoColors.systemGrey,
                     iconSize: 28,
+
+                    // 🛠️ THE FIX: This triggers EVERY TIME they click a tab
+                    onTap: (index) {
+                      // If they click the Activity Tab (Index 2), mark everything as read instantly!
+                      if (index == 2) {
+                        Future.delayed(const Duration(seconds: 3), () {
+                          // We check if the widget is still mounted to prevent errors
+                          // if the user closes the app or logs out within those 3 seconds.
+                          if (mounted) {
+                            Provider.of<NotificationProvider>(innerContext, listen: false).markAllAsRead();
+                          }
+                        });
+                      }
+                    },
+
                     items: [
-                      BottomNavigationBarItem(icon: Icon(Iconsax.home_1_copy), activeIcon: const Icon(Iconsax.home), label: 'Home'),
+                      const BottomNavigationBarItem(icon: Icon(Iconsax.home_1_copy), activeIcon: Icon(Iconsax.home), label: 'Home'),
                       const BottomNavigationBarItem(icon: Icon(Iconsax.search_normal_1_copy), activeIcon: Icon(Iconsax.search_normal_1), label: 'Search'),
-                      /*const BottomNavigationBarItem(icon: Icon(Iconsax.camera_copy), activeIcon: Icon(Iconsax.camera), label: 'Snap'),*/
-                      const BottomNavigationBarItem(icon: Icon(Iconsax.notification_copy), activeIcon: Icon(Iconsax.notification), label: 'Activity'),
+
+                      // THE BADGED ACTIVITY ICON
+                      BottomNavigationBarItem(
+                        icon: Consumer<NotificationProvider>(
+                          builder: (context, notifProvider, child) {
+                            return Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const Icon(Iconsax.notification_copy),
+                                if (notifProvider.unreadCount > 0)
+                                  Positioned(
+                                    right: -4,
+                                    top: -2,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: CupertinoColors.destructiveRed,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        notifProvider.unreadCount > 9 ? '9+' : '${notifProvider.unreadCount}',
+                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                        activeIcon: const Icon(Iconsax.notification),
+                        label: 'Activity',
+                      ),
+
                       const BottomNavigationBarItem(icon: Icon(Iconsax.personalcard_copy), activeIcon: Icon(Iconsax.personalcard), label: 'Profile'),
                     ],
                   ),
@@ -111,9 +150,7 @@ class HomeScreenState extends State<HomeScreen> {
                       case 0:
                         return CupertinoTabView(builder: (context) => HomeFeedTab(scrollController: _homeScrollController));
                       case 1:
-                        return CupertinoTabView(builder: (context) => SearchScreen());
-                      /*case 2:
-                        return CupertinoTabView(builder: (context) => SnapScreen());*/
+                        return CupertinoTabView(builder: (context) =>  SearchScreen());
                       case 2:
                         return CupertinoTabView(builder: (context) => ActivityScreen());
                       case 3:
@@ -142,7 +179,6 @@ class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
     return Container(
       decoration: const BoxDecoration(
         color: CupertinoColors.systemBackground,
-        /*border: Border(bottom: BorderSide(color: CupertinoColors.systemGrey4, width: 0.5)),*/
       ),
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -153,18 +189,13 @@ class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
               alignment: Alignment.centerLeft,
               child: GestureDetector(onTap: (){
                 Navigator.of(context, rootNavigator: true).push( PageRouteBuilder(
-                  pageBuilder: (context, animation, secondaryAnimation) => SnapScreen(),
+                  pageBuilder: (context, animation, secondaryAnimation) => const SnapScreen(),
                   transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                    const begin = Offset(-1.0, 0.0); // FROM LEFT SIDE
+                    const begin = Offset(-1.0, 0.0);
                     const end = Offset.zero;
                     const curve = Curves.easeInOut;
-
                     var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-
-                    return SlideTransition(
-                      position: animation.drive(tween),
-                      child: child,
-                    );
+                    return SlideTransition(position: animation.drive(tween), child: child);
                   },
                 ));
               } ,child: const Icon(Icons.camera_alt, color: Colors.black, size: 30)),
@@ -183,7 +214,7 @@ class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
               alignment: Alignment.centerRight,
               child: GestureDetector(onTap: (){
                 homeScreenKey.currentState!.setIndex(3);
-              } ,child: Icon(Icons.account_circle, color: Colors.black, size: 30)),
+              } ,child: const Icon(Icons.account_circle, color: Colors.black, size: 30)),
             ),
         ],
       ),
@@ -194,4 +225,3 @@ class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override double get minExtent => 60;
   @override bool shouldRebuild(covariant CustomHeaderDelegate oldDelegate) => title != oldDelegate.title;
 }
-

@@ -13,6 +13,7 @@ import '../../HomeScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
 
 import '../../SupabaseService.dart';
+import '../../TermsScreen.dart';
 
 class SignUpScreen extends StatefulWidget {
   @override
@@ -344,7 +345,14 @@ class SignUpScreenState extends State<SignUpScreen> {
                               onChanged: (v) => setState(() => check = v!),
                             ),
                             const Text("Agree to "),
-                            const Text("Terms & Conditions", style: TextStyle(color: CupertinoColors.activeBlue)),
+                            CupertinoButton(
+                              padding: EdgeInsets.all(0),
+                              child: const Text("Terms & Conditions"),
+                              onPressed: () {
+                                // 🛠️ Using the custom slide-in animation!
+                                Navigator.push(context, UiHelper().slideInFromRight(const TermsScreen()));
+                              },
+                            )
                           ],
                         ),
                       ),

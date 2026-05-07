@@ -129,4 +129,12 @@ class ProfileProvider extends ChangeNotifier {
       return false;
     }
   }
+  // 🛠️ Add this to ProfileProvider.dart
+  void clearProfileData() {
+    _userProfile = null;
+    userPosts = [];
+    _isLoading = false;
+    notifyListeners();
+  }
+
 }
