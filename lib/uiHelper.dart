@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 class UiHelper {
+
+
   Widget customTextField({VoidCallback? onSuffixIconTap ,required Icon icon ,required TextEditingController controller ,bool obscureCheck = false, bool obscurePassword = false,
   required String hint, double width = 300}) {
     return SizedBox(
@@ -167,6 +169,7 @@ class UiHelper {
       ),
     );
   }
+
   void showCustomSnackBar(BuildContext context, String message) {
     ScaffoldMessenger.of(context).clearSnackBars();
 
