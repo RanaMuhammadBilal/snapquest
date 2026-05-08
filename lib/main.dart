@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:snap_quest/Provider/ProfileProvider.dart';
 import 'package:snap_quest/Provider/SearchProvider.dart';
@@ -13,9 +14,12 @@ import 'HomeScreen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: ".env");
+  final String _baseUrl = dotenv.get('SUPABASE_URL',);
+  final String _anonKey = dotenv.get('ANON_KEY',);
   await Supabase.initialize(
-    url: 'https://gmfhiawwcbndjfoceude.supabase.co',
-    anonKey: 'sb_publishable_FaSwHNVIXqeQb6QqFIIMtg_qNR6VmMp',
+    url: _baseUrl,
+    anonKey: _anonKey,
   );
   runApp(
     RestartWidget(
@@ -60,7 +64,7 @@ class RestartWidget extends StatefulWidget {
   const RestartWidget({super.key, required this.child});
 
   static void restartApp(BuildContext context) {
-    // 🛠️ FIX: Find the state and call restart
+    // ️ FIX: Find the state and call restart
     context.findAncestorStateOfType<_RestartWidgetState>()?.restart();
   }
 
