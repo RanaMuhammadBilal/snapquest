@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
+import 'package:snap_quest/Provider/PostProvider.dart';
 import 'package:snap_quest/Provider/ProfileProvider.dart';
 import 'package:snap_quest/Provider/SearchProvider.dart';
+import 'package:snap_quest/Provider/ThemeProvider.dart';
 import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -42,18 +44,25 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => SearchProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => PostProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: CupertinoApp(
-        debugShowCheckedModeBanner: false,
-        theme: CupertinoThemeData(
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return CupertinoApp(
+            debugShowCheckedModeBanner: false,
 
-        ),
-        localizationsDelegates: const [
-          DefaultMaterialLocalizations.delegate,
-          DefaultWidgetsLocalizations.delegate,
-          DefaultCupertinoLocalizations.delegate,
-        ],
-        home: currentUser != null ? HomeScreen() : SignInScreen(),
+            // 🛠️ THE FIX IS RIGHT HERE: Use the new pure Cupertino getter!
+            theme: themeProvider.getCupertinoTheme(context),
+
+            localizationsDelegates: const [
+              DefaultMaterialLocalizations.delegate,
+              DefaultWidgetsLocalizations.delegate,
+              DefaultCupertinoLocalizations.delegate,
+            ],
+            home: currentUser != null ? HomeScreen() : SignInScreen(),
+          );
+        },
       ),
     );
   }

@@ -38,11 +38,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showSignOutDialog(BuildContext context) {
+    final textColor = CupertinoColors.label.resolveFrom(context);
     showCupertinoDialog(
       context: context,
       builder: (BuildContext context) => CupertinoAlertDialog(
-        title: const Text("Sign Out"),
-        content: const Text("Are you sure you want to sign out from this account?"),
+        title: Text("Sign Out", style: TextStyle(color: textColor)),
+        content: Text("Are you sure you want to sign out from this account?", style: TextStyle(color: textColor)),
         actions: <CupertinoDialogAction>[
           CupertinoDialogAction(
             isDefaultAction: true,
@@ -53,7 +54,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             isDestructiveAction: true,
             onPressed: () async {
               // Wipe old data before signing out!
-
               await _service.signOut(context);
             },
             child: const Text("Yes"),
@@ -65,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // --- 1. THE CAMERA / GALLERY ACTION SHEET ---
   Future<File?> _cropImage(File imageFile) async {
+    final primaryColor = CupertinoTheme.of(context).primaryColor;
     final croppedFile = await ImageCropper().cropImage(
       sourcePath: imageFile.path,
       uiSettings: [
@@ -120,6 +121,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showEditActionSheet() {
+    final textColor = CupertinoColors.label.resolveFrom(context);
+
     showCupertinoModalPopup(
       context: context,
       builder: (BuildContext context) => CupertinoActionSheet(
@@ -140,12 +143,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 await _processProfilePicture(capturedFile);
               }
             },
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(CupertinoIcons.camera, color: Colors.black, size: 22),
-                SizedBox(width: 8),
-                Text('Take Picture', style: TextStyle(color: Colors.black, fontSize: 18)),
+                Icon(CupertinoIcons.camera, color: textColor, size: 22),
+                const SizedBox(width: 8),
+                Text('Take Picture', style: TextStyle(color: textColor, fontSize: 18)),
               ],
             ),
           ),
@@ -160,12 +163,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 await _processProfilePicture(File(image.path));
               }
             },
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(CupertinoIcons.photo, color: Colors.black, size: 22),
-                SizedBox(width: 8),
-                Text('Choose from Gallery', style: TextStyle(color: Colors.black, fontSize: 18)),
+                Icon(CupertinoIcons.photo, color: textColor, size: 22),
+                const SizedBox(width: 8),
+                Text('Choose from Gallery', style: TextStyle(color: textColor, fontSize: 18)),
               ],
             ),
           ),
@@ -173,13 +176,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: Colors.red, fontSize: 18, fontWeight: FontWeight.w600)),
+          child: Text('Cancel', style: TextStyle(color: CupertinoColors.destructiveRed.resolveFrom(context), fontSize: 18, fontWeight: FontWeight.w600)),
         ),
       ),
     );
   }
 
   void _showProfilePicOverlay(String? imageUrl) {
+    final primaryColor = CupertinoTheme.of(context).primaryColor;
     showGeneralDialog(
       context: context,
       barrierColor: Colors.black.withOpacity(0.85),
@@ -248,7 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: CupertinoColors.activeBlue,
+                              color: primaryColor,
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 2),
                             ),
@@ -268,27 +272,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // 🛠️ NEW: Added onTap parameter to make stats clickable
-  Widget _buildStatColumn(String label, String value, {Color? valueColor, IconData? icon, VoidCallback? onTap}) {
+  Widget _buildStatColumn(String label, String value, Color textColor, {Color? valueColor, IconData? icon, VoidCallback? onTap}) {
     return GestureDetector(
-      onTap: onTap, // Instantly makes the column clickable
-      behavior: HitTestBehavior.opaque, // Ensures the entire column area is tap-able
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null)
-            Icon(icon, color: valueColor ?? Colors.black, size: 20),
+            Icon(icon, color: valueColor ?? textColor, size: 20),
           Text(
             value,
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: valueColor ?? Colors.black,
+              color: valueColor ?? textColor,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+            style: const TextStyle(fontSize: 12, color: CupertinoColors.systemGrey, fontWeight: FontWeight.w500),
           ),
         ],
       ),
@@ -299,6 +303,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<ProfileProvider>(context);
     final profileNew = provider.userProfile;
+
+    // 🎨 Dynamic Theme Colors
+    final primaryColor = CupertinoTheme.of(context).primaryColor;
+    final scaffoldBgColor = CupertinoTheme.of(context).scaffoldBackgroundColor;
+    final cardColor = CupertinoTheme.of(context).barBackgroundColor; // Great for surfaces
+    final textColor = CupertinoColors.label.resolveFrom(context);
 
     final streakCount = profileNew?['streak_count']?.toString() ?? "0";
     final followersCount = profileNew?['followers_count']?.toString() ?? "0";
@@ -313,10 +323,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : '';
 
     return CupertinoPageScaffold(
+      backgroundColor: scaffoldBgColor,
       child: SafeArea(
         child: RefreshIndicator(
           color: Colors.white,
-          backgroundColor: Colors.black,
+          backgroundColor: primaryColor,
           strokeWidth: 2.0,
           onRefresh: () async {
             await provider.refreshProfile();
@@ -328,24 +339,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             slivers: [
               SliverPersistentHeader(
                 floating: true,
-                delegate: CustomHeaderDelegate(title: username),
+                delegate: CustomHeaderDelegate(title: username, isSetting: true),
               ),
 
               if (provider.isLoading && profileNew == null)
                 const SliverFillRemaining(child: Center(child: CupertinoActivityIndicator()))
               else if (profileNew == null)
-                const SliverFillRemaining(child: Center(child: Text("No profile found")))
+                SliverFillRemaining(child: Center(child: Text("No profile found", style: TextStyle(color: textColor))))
               else ...[
                   SliverToBoxAdapter(
                     child: Padding(
                         padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12, top: 1),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: CupertinoColors.white,
+                            color: cardColor,
                             borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: CupertinoColors.black.withOpacity(0.08),
+                                color: Colors.black.withOpacity(0.05),
                                 blurRadius: 8,
                                 spreadRadius: 2,
                                 offset: Offset.zero,
@@ -368,11 +379,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             padding: const EdgeInsets.all(3),
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              border: Border.all(color: Colors.grey.shade300, width: 2),
+                                              border: Border.all(color: CupertinoColors.systemGrey4.resolveFrom(context), width: 2),
                                             ),
                                             child: CircleAvatar(
                                               radius: 42,
-                                              backgroundColor: Colors.grey.shade300,
+                                              backgroundColor: CupertinoColors.systemGrey5.resolveFrom(context),
                                               backgroundImage: profileNew['avatar_url'] != null
                                                   ? NetworkImage(profileNew['avatar_url'])
                                                   : null,
@@ -419,17 +430,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                         crossAxisAlignment: CrossAxisAlignment.end,
                                         children: [
-                                          _buildStatColumn('Streak', '$streakCount', valueColor: Colors.deepOrange, icon: Icons.local_fire_department),
-
-                                          // 🛠️ NEW: Added navigation logic to the columns
-                                          _buildStatColumn('Followers', followersCount, onTap: () {
+                                          _buildStatColumn('Streak', '$streakCount', textColor, valueColor: Colors.deepOrange, icon: Icons.local_fire_department),
+                                          _buildStatColumn('Followers', followersCount, textColor, onTap: () {
                                             if (profileNew['id'] != null) {
                                               Navigator.push(context, CupertinoPageRoute(
                                                   builder: (context) => FollowListScreen(userId: profileNew['id'], isFollowers: true)
                                               ));
                                             }
                                           }),
-                                          _buildStatColumn('Following', followingCount, onTap: () {
+                                          _buildStatColumn('Following', followingCount, textColor, onTap: () {
                                             if (profileNew['id'] != null) {
                                               Navigator.push(context, CupertinoPageRoute(
                                                   builder: (context) => FollowListScreen(userId: profileNew['id'], isFollowers: false)
@@ -444,7 +453,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 const SizedBox(height: 16),
                                 Text(
                                   profileNew['name'] ?? 'Username',
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: textColor),
                                 ),
                                 const SizedBox(height: 4),
                                 if (hasBio)
@@ -452,7 +461,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     displayBio,
                                     maxLines: 4,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                                    style: const TextStyle(fontSize: 14, color: CupertinoColors.systemGrey),
                                   )
                                 else
                                   GestureDetector(
@@ -463,12 +472,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     },
                                     child: Container(
                                       decoration: BoxDecoration(
-                                          color: Colors.blue.withAlpha(43),
-                                          border: BoxBorder.all(color: Colors.blue.withAlpha(93)),
+                                          color: primaryColor.withAlpha(43),
+                                          border: BoxBorder.all(color: primaryColor.withAlpha(93)),
                                           borderRadius: BorderRadius.circular(12)
                                       ),
                                       padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-                                      child: const Text("+ Add bio", style: TextStyle(fontSize: 14, color: CupertinoColors.activeBlue, fontWeight: FontWeight.w600)),
+                                      child: Text("+ Add bio", style: TextStyle(fontSize: 14, color: primaryColor, fontWeight: FontWeight.w600)),
                                     ),
                                   ),
                                 const SizedBox(height: 16),
@@ -486,9 +495,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: CupertinoButton.tinted(
+                                      child: CupertinoButton(
+                                        color: CupertinoColors.systemGrey5.resolveFrom(context),
                                         onPressed: () => _showSignOutDialog(context),
-                                        child: const Text('Sign Out', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                        child: Text('Sign Out', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textColor)),
                                       ),
                                     ),
                                   ],
@@ -502,7 +512,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   SliverPersistentHeader(
                     pinned: true,
-                    delegate: GridTabDelegate(postCount: postsCountInt, savedCount: 0),
+                    delegate: GridTabDelegate(postCount: postsCountInt, savedCount: 0, bgColor: scaffoldBgColor, textColor: textColor),
                   ),
 
                   if (provider.userPosts.isEmpty)
@@ -522,13 +532,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
-                                    const Text("Create your first post", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
+                                    Text("Create your first snap", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textColor)),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
-                                      children: const [
-                                        Text("    and start your streak", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
-                                        SizedBox(width: 6),
-                                        Icon(Icons.local_fire_department, size: 26),
+                                      children: [
+                                        Text("    and start your streak", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textColor)),
+                                        const SizedBox(width: 6),
+                                        const Icon(Icons.local_fire_department, size: 26, color: Colors.deepOrange),
                                       ],
                                     ),
                                   ],
@@ -538,7 +548,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 24),
                             CupertinoButton.filled(
                               borderRadius: BorderRadius.circular(30),
-                              child: const Text("Create Post", style: TextStyle(fontWeight: FontWeight.bold)),
+                              child: const Text("Create Snap", style: TextStyle(fontWeight: FontWeight.bold)),
                               onPressed: () {
                                 Navigator.push(context, CupertinoPageRoute(builder: (context) => const SnapScreen()));
                               },
@@ -562,9 +572,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           return GestureDetector(
                             onTap: () {
                               print("Tapped post ID: ${post['id']}");
+                              Navigator.push(
+                                context,
+                                CupertinoPageRoute(
+                                  builder: (context) => SinglePostScreen(post: post),
+                                ),
+                              );
                             },
                             child: Container(
-                              color: CupertinoColors.systemGrey5,
+                              color: CupertinoColors.systemGrey5.resolveFrom(context),
                               child: imageUrl != null
                                   ? Image.network(
                                 imageUrl,
@@ -596,13 +612,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 class GridTabDelegate extends SliverPersistentHeaderDelegate {
   final int postCount;
   final int savedCount;
+  final Color bgColor;
+  final Color textColor;
 
-  GridTabDelegate({this.postCount = 0, this.savedCount = 0});
+  GridTabDelegate({this.postCount = 0, this.savedCount = 0, required this.bgColor, required this.textColor});
+
+  late String postSnaps = postCount <=1 ? '$postCount Snap' : '$postCount Snaps';
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: CupertinoColors.systemBackground,
+      color: bgColor,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -615,10 +635,10 @@ class GridTabDelegate extends SliverPersistentHeaderDelegate {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(CupertinoIcons.circle_grid_3x3, color: Colors.black, size: 24),
+                      Icon(CupertinoIcons.circle_grid_3x3, color: textColor, size: 24),
                       if (postCount > 0) ...[
                         const SizedBox(width: 6),
-                        Text('$postCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        Text(postSnaps, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor)),
                       ]
                     ],
                   ),
@@ -637,7 +657,7 @@ class GridTabDelegate extends SliverPersistentHeaderDelegate {
 }
 
 // ============================================================================
-// 🛠️ NEW: FOLLOWERS / FOLLOWING LIST SCREEN (WITH ACTIONS)
+// 🛠️ FOLLOWERS / FOLLOWING LIST SCREEN
 // ============================================================================
 class FollowListScreen extends StatefulWidget {
   final String userId;
@@ -654,7 +674,6 @@ class _FollowListScreenState extends State<FollowListScreen> {
   List<Map<String, dynamic>> _users = [];
   bool _isOwnProfile = false;
 
-  // Track loading state for individual buttons
   final Set<String> _loadingIds = {};
 
   @override
@@ -666,13 +685,11 @@ class _FollowListScreenState extends State<FollowListScreen> {
     _fetchUsers();
   }
 
-  // 🛠️ Fetches the list of profiles based on relations
   Future<void> _fetchUsers() async {
     try {
       final client = Supabase.instance.client;
       List<String> targetIds = [];
 
-      // 1. Get the list of IDs from the 'follows' table
       if (widget.isFollowers) {
         final res = await client.from('follows').select('follower_id').eq('following_id', widget.userId);
         targetIds = res.map((e) => e['follower_id'].toString()).toList();
@@ -686,15 +703,12 @@ class _FollowListScreenState extends State<FollowListScreen> {
         return;
       }
 
-      // 2. Fetch the actual profile data
       final profilesRes = await client.from('profiles').select('*').inFilter('id', targetIds);
 
       if (mounted) {
         setState(() {
-          // Convert to mutable maps so we can add local state
           _users = profilesRes.map((e) => Map<String, dynamic>.from(e)).toList();
 
-          // If we are looking at OUR "Following" list, we know we follow everyone here initially
           if (!widget.isFollowers && _isOwnProfile) {
             for (var u in _users) {
               u['is_following_local'] = true;
@@ -709,7 +723,6 @@ class _FollowListScreenState extends State<FollowListScreen> {
     }
   }
 
-  // 🛠️ Toggle Follow/Unfollow directly from the list
   Future<void> _toggleFollow(int index, String targetUserId, bool currentlyFollowing) async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
@@ -718,13 +731,11 @@ class _FollowListScreenState extends State<FollowListScreen> {
 
     try {
       if (currentlyFollowing) {
-        // Unfollow
         await Supabase.instance.client.from('follows').delete()
             .eq('follower_id', currentUserId)
             .eq('following_id', targetUserId);
         setState(() => _users[index]['is_following_local'] = false);
       } else {
-        // Follow
         await Supabase.instance.client.from('follows').insert({
           'follower_id': currentUserId,
           'following_id': targetUserId,
@@ -732,7 +743,6 @@ class _FollowListScreenState extends State<FollowListScreen> {
         setState(() => _users[index]['is_following_local'] = true);
       }
 
-      // Update our profile provider so the master numbers stay accurate
       if (mounted) Provider.of<ProfileProvider>(context, listen: false).refreshProfile();
 
     } catch (e) {
@@ -742,7 +752,6 @@ class _FollowListScreenState extends State<FollowListScreen> {
     }
   }
 
-  // 🛠️ Remove someone from YOUR followers list
   Future<void> _removeFollower(int index, String followerId) async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
@@ -754,10 +763,8 @@ class _FollowListScreenState extends State<FollowListScreen> {
           .eq('follower_id', followerId)
           .eq('following_id', currentUserId);
 
-      // Remove them from the UI list instantly
       setState(() => _users.removeAt(index));
 
-      // Refresh numbers
       if (mounted) Provider.of<ProfileProvider>(context, listen: false).refreshProfile();
 
     } catch (e) {
@@ -767,13 +774,13 @@ class _FollowListScreenState extends State<FollowListScreen> {
     }
   }
 
-  // 🛠️ iOS Confirmation Popup
   void _showRemoveConfirmation(int index, String followerId, String username) {
+    final textColor = CupertinoColors.label.resolveFrom(context);
     showCupertinoDialog(
       context: context,
       builder: (BuildContext context) => CupertinoAlertDialog(
-        title: const Text("Remove Follower?"),
-        content: Text("SnapQuest won't tell $username they were removed from your followers."),
+        title: Text("Remove Follower?", style: TextStyle(color: textColor)),
+        content: Text("SnapQuest won't tell $username they were removed from your followers.", style: TextStyle(color: textColor)),
         actions: <CupertinoDialogAction>[
           CupertinoDialogAction(
             isDefaultAction: true,
@@ -783,8 +790,8 @@ class _FollowListScreenState extends State<FollowListScreen> {
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () {
-              Navigator.pop(context); // Close popup
-              _removeFollower(index, followerId); // Execute removal
+              Navigator.pop(context);
+              _removeFollower(index, followerId);
             },
             child: const Text("Remove"),
           ),
@@ -795,8 +802,12 @@ class _FollowListScreenState extends State<FollowListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scaffoldBgColor = CupertinoTheme.of(context).scaffoldBackgroundColor;
+    final primaryColor = CupertinoTheme.of(context).primaryColor;
+    final textColor = CupertinoColors.label.resolveFrom(context);
+
     return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.systemBackground,
+      backgroundColor: scaffoldBgColor,
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Profile',
         middle: Text(widget.isFollowers ? 'Followers' : 'Following'),
@@ -824,27 +835,24 @@ class _FollowListScreenState extends State<FollowListScreen> {
             final isFollowingLocal = user['is_following_local'] ?? false;
             final isItemLoading = _loadingIds.contains(userId);
 
-            // --- Determine what button to show ---
             Widget? trailingButton;
 
             if (_isOwnProfile) {
               if (widget.isFollowers) {
-                // REOMVE FOLLOWER BUTTON
                 trailingButton = CupertinoButton(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  color: CupertinoColors.systemGrey5,
+                  color: CupertinoColors.systemGrey5.resolveFrom(context),
                   borderRadius: BorderRadius.circular(8),
                   minSize: 32,
                   onPressed: isItemLoading ? null : () => _showRemoveConfirmation(index, userId, username),
                   child: isItemLoading
                       ? const CupertinoActivityIndicator(radius: 8)
-                      : const Text("Remove", style: TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w600)),
+                      : Text("Remove", style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w600)),
                 );
               } else {
-                // TOGGLE FOLLOWING BUTTON
                 trailingButton = CupertinoButton(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  color: isFollowingLocal ? CupertinoColors.systemGrey5 : CupertinoColors.activeBlue,
+                  color: isFollowingLocal ? CupertinoColors.systemGrey5.resolveFrom(context) : primaryColor,
                   borderRadius: BorderRadius.circular(8),
                   minSize: 32,
                   onPressed: isItemLoading ? null : () => _toggleFollow(index, userId, isFollowingLocal),
@@ -853,7 +861,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
                       : Text(
                       isFollowingLocal ? "Following" : "Follow",
                       style: TextStyle(
-                          color: isFollowingLocal ? Colors.black : Colors.white,
+                          color: isFollowingLocal ? textColor : Colors.white,
                           fontSize: 13,
                           fontWeight: FontWeight.w600
                       )
@@ -868,7 +876,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: CupertinoColors.systemGrey5,
+                    backgroundColor: CupertinoColors.systemGrey5.resolveFrom(context),
                     backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
                     child: avatarUrl == null ? const Icon(CupertinoIcons.person, color: Colors.grey) : null,
                   ),
@@ -877,7 +885,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(username, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.black)),
+                        Text(username, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textColor)),
                         const SizedBox(height: 2),
                         Text(name, style: const TextStyle(color: CupertinoColors.systemGrey, fontSize: 14)),
                       ],
@@ -888,6 +896,29 @@ class _FollowListScreenState extends State<FollowListScreen> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class SinglePostScreen extends StatelessWidget {
+  final Map<String, dynamic> post;
+
+  const SinglePostScreen({super.key, required this.post});
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoPageScaffold(
+      backgroundColor: CupertinoTheme.of(context).scaffoldBackgroundColor,
+      navigationBar: const CupertinoNavigationBar(
+        previousPageTitle: 'Back',
+        middle: Text('Snap', style: TextStyle(fontWeight: FontWeight.bold)),
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: PostCard(post: post),
         ),
       ),
     );

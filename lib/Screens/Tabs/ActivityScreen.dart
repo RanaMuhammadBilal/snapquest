@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/NotificationProvider.dart';
+import '../../Provider/ThemeProvider.dart'; // 🛠️ Import ThemeProvider
 import '../../HomeScreen.dart';
 import '../SubTabs/UserProfileScreen.dart';
+import 'ProfileScreen.dart';
 
 class ActivityScreen extends StatefulWidget {
   @override
@@ -16,6 +18,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<NotificationProvider>(context);
+    final theme = CupertinoTheme.of(context); // 🎨 Get Theme
+    final textColor = CupertinoColors.label.resolveFrom(context);
 
     final now = DateTime.now();
     final List<dynamic> today = [];
@@ -36,11 +40,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }
 
     return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.systemBackground,
+      backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed BG
       child: SafeArea(
         child: RefreshIndicator(
           color: Colors.white,
-          backgroundColor: Colors.black,
+          backgroundColor: theme.primaryColor, // 🎨 Matches Primary Color
           onRefresh: () async {
             await provider.fetchNotifications();
           },
@@ -57,14 +61,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   child: Center(child: CupertinoActivityIndicator()),
                 )
               else if (provider.notifications.isEmpty)
-                const SliverFillRemaining(
+                SliverFillRemaining(
                   child: Center(
-                    child: Text("No new notifications.", style: TextStyle(color: CupertinoColors.systemGrey)),
+                    child: Text(
+                        "No new notifications.",
+                        style: TextStyle(color: CupertinoColors.systemGrey.resolveFrom(context))
+                    ),
                   ),
                 )
               else ...[
                   if (today.isNotEmpty) ...[
-                    _buildSectionHeader("Today"),
+                    _buildSectionHeader("Today", textColor),
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                             (context, index) => NotificationTile(notification: today[index]),
@@ -74,7 +81,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ],
 
                   if (thisWeek.isNotEmpty) ...[
-                    _buildSectionHeader("This Week"),
+                    _buildSectionHeader("This Week", textColor),
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                             (context, index) => NotificationTile(notification: thisWeek[index]),
@@ -84,7 +91,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ],
 
                   if (earlier.isNotEmpty) ...[
-                    _buildSectionHeader("Earlier"),
+                    _buildSectionHeader("Earlier", textColor),
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                             (context, index) => NotificationTile(notification: earlier[index]),
@@ -102,13 +109,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(String title, Color textColor) {
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.only(left: 16, top: 24, bottom: 8),
         child: Text(
           title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.black),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textColor),
         ),
       ),
     );
@@ -192,7 +199,61 @@ class _NotificationTileState extends State<NotificationTile> {
     }
   }
 
-  // 🛠️ THE DELETE POPUP
+  Future<void> _navigateToPost(String postId) async {
+    showCupertinoDialog(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (context) => const Center(child: CupertinoActivityIndicator(radius: 15)),
+    );
+
+    try {
+      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+
+      final Map<String, dynamic> post = await Supabase.instance.client
+          .from('posts')
+          .select('*, profiles(*)')
+          .eq('id', postId)
+          .single();
+
+      final likeRes = await Supabase.instance.client
+          .from('post_likes')
+          .select('id')
+          .eq('post_id', postId)
+          .eq('user_id', currentUserId!)
+          .maybeSingle();
+
+      final followRes = await Supabase.instance.client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', currentUserId)
+          .eq('following_id', post['user_id'])
+          .maybeSingle();
+
+      post['is_me'] = currentUserId == post['user_id'];
+      post['has_liked'] = likeRes != null;
+      post['is_following'] = followRes != null;
+
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      if (mounted) {
+        Navigator.push(
+          context,
+          CupertinoPageRoute(
+            builder: (context) => SinglePostScreen(post: post),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Error fetching single post: $e");
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
+  }
+
   void _showDeleteOptions() {
     showCupertinoModalPopup(
       context: context,
@@ -202,7 +263,7 @@ class _NotificationTileState extends State<NotificationTile> {
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () {
-              Navigator.pop(context); // Close the sheet
+              Navigator.pop(context);
               Provider.of<NotificationProvider>(context, listen: false)
                   .deleteNotification(widget.notification['id']);
             },
@@ -237,8 +298,17 @@ class _NotificationTileState extends State<NotificationTile> {
     final type = widget.notification['type'];
     final timeAgo = _formatTimeAgo(widget.notification['created_at']);
 
+    // 🎨 Dynamic Theme Colors
+    final theme = CupertinoTheme.of(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final textColor = CupertinoColors.label.resolveFrom(context);
+    final subTextColor = CupertinoColors.secondaryLabel.resolveFrom(context);
+
     final bool isUnread = widget.notification['is_read'] == false;
-    final backgroundColor = isUnread ? CupertinoColors.activeBlue.withOpacity(0.06) : Colors.transparent;
+    // 🎨 Use Primary color with low opacity for unread highlight
+    final backgroundColor = isUnread
+        ? theme.primaryColor.withOpacity(0.1)
+        : Colors.transparent;
 
     String actionText = "";
     bool isFollowType = false;
@@ -248,13 +318,36 @@ class _NotificationTileState extends State<NotificationTile> {
       isFollowType = true;
     } else if (type == 'like') {
       actionText = "liked your snap.";
+    } else if (type == 'comment') {
+      actionText = "commented on your snap.";
+    } else if (type == 'streak_warning_6h') {
+      actionText = "⚠️ Only 6 hours left to save your Snap streak!";
+    } else if (type == 'streak_warning_3h') {
+      actionText = "⏳ 3 hours left! Snap a pic to keep your streak alive.";
+    } else if (type == 'streak_warning_1h') {
+      actionText = "🚨 1 hour left! Don't lose your streak!";
+    } else if (type == 'streak_warning_10m') {
+      actionText = "🔥 10 MINUTES LEFT! Hurry up and snap!";
+    } else if (type == 'streak_broken') {
+      actionText = "🧊 Oh no! Your streak has been broken.";
     }
 
     return GestureDetector(
       onLongPress: _showDeleteOptions,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        color: backgroundColor,
+        decoration: BoxDecoration(
+            color: backgroundColor,
+            // 🎨 Subtle Divider
+            border: Border(
+                bottom: BorderSide(
+                  color: themeProvider.currentThemeType == ThemeModeType.custom
+                      ? themeProvider.customDividerColor
+                      : CupertinoColors.separator.resolveFrom(context),
+                  width: 0.5,
+                )
+            )
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -263,32 +356,42 @@ class _NotificationTileState extends State<NotificationTile> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  if (actor['id'] != null) {
-                    Navigator.push(
-                      context,
-                      CupertinoPageRoute(
-                        builder: (context) => UserProfileScreen(user: actor),
-                      ),
-                    );
+                  final postId = widget.notification['post_id'];
+                  if ((type == 'comment' || type == 'like') && postId != null) {
+                    _navigateToPost(postId);
+                  } else if (actor['id'] != null) {
+                    Navigator.push(context, CupertinoPageRoute(builder: (context) => UserProfileScreen(user: actor)));
                   }
                 },
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: CupertinoColors.systemGrey5,
-                      backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                      child: avatarUrl == null ? const Icon(CupertinoIcons.person, color: Colors.grey) : null,
+                    GestureDetector(
+                      onTap: () {
+                        if (actor['id'] != null) {
+                          Navigator.push(
+                            context,
+                            CupertinoPageRoute(
+                              builder: (context) => UserProfileScreen(user: actor),
+                            ),
+                          );
+                        }
+                      },
+                      child: CircleAvatar(
+                        radius: 22,
+                        backgroundColor: CupertinoColors.systemGrey5.resolveFrom(context),
+                        backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                        child: avatarUrl == null ? Icon(CupertinoIcons.person, color: subTextColor) : null,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          style: const TextStyle(fontSize: 14, color: Colors.black, height: 1.3),
+                          style: TextStyle(fontSize: 14, color: textColor, height: 1.3),
                           children: [
                             TextSpan(text: username, style: const TextStyle(fontWeight: FontWeight.w700)),
                             TextSpan(text: " $actionText "),
-                            TextSpan(text: timeAgo, style: const TextStyle(color: CupertinoColors.systemGrey, fontSize: 13)),
+                            TextSpan(text: timeAgo, style: TextStyle(color: subTextColor, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -308,7 +411,9 @@ class _NotificationTileState extends State<NotificationTile> {
                     ? const Center(child: CupertinoActivityIndicator())
                     : CupertinoButton(
                   padding: EdgeInsets.zero,
-                  color: _isFollowing ? CupertinoColors.systemGrey5 : CupertinoColors.activeBlue,
+                  color: _isFollowing
+                      ? CupertinoColors.systemGrey5.resolveFrom(context)
+                      : theme.primaryColor, // 🎨 Uses theme primary
                   borderRadius: BorderRadius.circular(8),
                   onPressed: _isActionLoading ? null : _toggleFollow,
                   child: _isActionLoading
@@ -318,7 +423,7 @@ class _NotificationTileState extends State<NotificationTile> {
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _isFollowing ? Colors.black : Colors.white
+                        color: _isFollowing ? textColor : Colors.white
                     ),
                   ),
                 ),

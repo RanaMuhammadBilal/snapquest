@@ -16,14 +16,37 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<void> fetchUserPosts() async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser!.id;
+      final currentUserId = Supabase.instance.client.auth.currentUser!.id;
+
+      // 1. 🛠️ THE FIX: Fetch posts AND join the profile data!
       final response = await Supabase.instance.client
           .from('posts')
-          .select('*')
-          .eq('user_id', userId)
+          .select('*, profiles(*)') // <-- This gets the avatar and username
+          .eq('user_id', currentUserId)
           .order('created_at', ascending: false);
 
-      userPosts = response;
+      // 2. Fetch the likes for the current user to know which posts have red hearts
+      final likesResponse = await Supabase.instance.client
+          .from('post_likes')
+          .select('post_id')
+          .eq('user_id', currentUserId);
+
+      final Set<String> likedPostIds = likesResponse
+          .map((row) => row['post_id'].toString())
+          .toSet();
+
+      // 3. Map the data and inject the necessary booleans for the PostCard
+      List<Map<String, dynamic>> processedPosts = List<Map<String, dynamic>>.from(response);
+
+      for (var post in processedPosts) {
+        // Since we are fetching OUR OWN posts in this specific provider function:
+        post['is_me'] = true;
+        post['is_following'] = false; // We don't follow ourselves
+        post['has_liked'] = likedPostIds.contains(post['id']);
+      }
+
+      userPosts = processedPosts;
+
     } catch (e) {
       debugPrint("Error fetching posts: $e");
     }

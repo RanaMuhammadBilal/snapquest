@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/SearchProvider.dart';
+import '../../Provider/ThemeProvider.dart'; // 🛠️ Import ThemeProvider
 import '../../HomeScreen.dart';
 import '../SubTabs/UserProfileScreen.dart';
 
@@ -41,10 +42,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<SearchProvider>(context);
+    final theme = CupertinoTheme.of(context); // 🎨 Get Theme
+    final textColor = CupertinoColors.label.resolveFrom(context);
     final isSearching = _searchController.text.trim().isNotEmpty;
 
     return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.systemBackground,
+      backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed BG
       child: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
@@ -60,6 +63,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: CupertinoSearchTextField(
                   controller: _searchController,
                   placeholder: "Search",
+                  // 🎨 Ensure text is visible in custom themes
+                  style: TextStyle(color: textColor),
+                  placeholderStyle: TextStyle(color: CupertinoColors.secondaryLabel.resolveFrom(context)),
                   onChanged: _onSearchChanged,
                   onSuffixTap: () {
                     _searchController.clear();
@@ -103,10 +109,10 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text("Recent", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black)),
+                        Text("Recent", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor)),
                         GestureDetector(
                           onTap: () => provider.clearAllRecents(),
-                          child: const Text("Clear all", style: TextStyle(color: CupertinoColors.activeBlue, fontWeight: FontWeight.w600)),
+                          child: Text("Clear all", style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ),
@@ -138,10 +144,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ]
               else
-                const SliverFillRemaining(
+                SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
-                    child: Text("No recent searches.", style: TextStyle(color: CupertinoColors.systemGrey)),
+                    child: Text("No recent searches.", style: TextStyle(color: CupertinoColors.systemGrey.resolveFrom(context))),
                   ),
                 )
           ],
@@ -151,9 +157,6 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-// ============================================================================
-// 🛠️ SMART USER TILE (Stateful to handle Toggle logic)
-// ============================================================================
 class UserSearchTile extends StatefulWidget {
   final Map<String, dynamic> user;
   final bool isRecent;
@@ -180,12 +183,9 @@ class _UserSearchTileState extends State<UserSearchTile> {
   @override
   void initState() {
     super.initState();
-    // Don't check follow status for the "Recent" list to save API calls,
-    // or keep it if you want real-time status in history too.
     _checkFollowStatus();
   }
 
-  // 🛠️ Check if we already follow this user
   Future<void> _checkFollowStatus() async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final targetUserId = widget.user['id'];
@@ -214,7 +214,6 @@ class _UserSearchTileState extends State<UserSearchTile> {
     }
   }
 
-  // 🛠️ Toggle Follow/Unfollow
   Future<void> _toggleFollow() async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final targetUserId = widget.user['id'];
@@ -251,27 +250,44 @@ class _UserSearchTileState extends State<UserSearchTile> {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final bool isMe = currentUserId == widget.user['id'];
 
+    // 🎨 Theme Resolution
+    final theme = CupertinoTheme.of(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final textColor = CupertinoColors.label.resolveFrom(context);
+    final subTextColor = CupertinoColors.secondaryLabel.resolveFrom(context);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      child: Container(
+        // 🎨 Subtle Separation
+        decoration: BoxDecoration(
+            border: Border(
+                bottom: BorderSide(
+                  color: themeProvider.currentThemeType == ThemeModeType.custom
+                      ? themeProvider.customDividerColor
+                      : CupertinoColors.separator.resolveFrom(context),
+                  width: 0.5,
+                )
+            )
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         child: Row(
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundColor: CupertinoColors.systemGrey5,
+              backgroundColor: CupertinoColors.systemGrey5.resolveFrom(context),
               backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-              child: avatarUrl == null ? const Icon(CupertinoIcons.person, color: Colors.grey) : null,
+              child: avatarUrl == null ? Icon(CupertinoIcons.person, color: subTextColor) : null,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(username, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.black)),
+                  Text(username, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: textColor)),
                   const SizedBox(height: 2),
-                  Text(name, style: const TextStyle(color: CupertinoColors.systemGrey, fontSize: 14)),
+                  Text(name, style: TextStyle(color: subTextColor, fontSize: 14)),
                 ],
               ),
             ),
@@ -279,12 +295,12 @@ class _UserSearchTileState extends State<UserSearchTile> {
             if (widget.isRecent)
               GestureDetector(
                 onTap: widget.onRemove,
-                child: const Padding(
-                  padding: EdgeInsets.all(8.0),
-                  child: Icon(CupertinoIcons.clear, color: CupertinoColors.systemGrey, size: 20),
+                child: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Icon(CupertinoIcons.clear, color: subTextColor, size: 20),
                 ),
               )
-            else if (!isMe) // 🛠️ Don't show follow button on your own profile in search
+            else if (!isMe)
               SizedBox(
                 height: 32,
                 width: 100,
@@ -292,7 +308,9 @@ class _UserSearchTileState extends State<UserSearchTile> {
                     ? const Center(child: CupertinoActivityIndicator(radius: 8))
                     : CupertinoButton(
                   padding: EdgeInsets.zero,
-                  color: _isFollowing ? CupertinoColors.systemGrey5 : CupertinoColors.activeBlue,
+                  color: _isFollowing
+                      ? CupertinoColors.systemGrey5.resolveFrom(context)
+                      : theme.primaryColor,
                   borderRadius: BorderRadius.circular(8),
                   onPressed: _isActionLoading ? null : _toggleFollow,
                   child: _isActionLoading
@@ -302,7 +320,7 @@ class _UserSearchTileState extends State<UserSearchTile> {
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: _isFollowing ? Colors.black : Colors.white
+                        color: _isFollowing ? textColor : Colors.white
                     ),
                   ),
                 ),
