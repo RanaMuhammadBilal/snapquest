@@ -5,12 +5,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:snap_quest/Screens/SubTabs/SettingsScreen.dart';
-
 import 'package:snap_quest/Screens/Tabs/ProfileScreen.dart';
 import 'package:snap_quest/Screens/Tabs/SnapScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
 import '../../Provider/NotificationProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ NEW IMPORT FOR THEME
+import '../../Provider/ThemeProvider.dart';
 import 'Screens/Tabs/ActivityScreen.dart';
 import 'Screens/Tabs/HomeFeed.dart';
 import 'Screens/Tabs/SearchScreen.dart';
@@ -43,13 +42,13 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void initState() {
-    // 🛠️ REMOVED hardcoded SystemChrome here. It is now handled dynamically in the build method!
+    //  REMOVED hardcoded SystemChrome here. It is now handled dynamically in the build method!
     super.initState();
   }
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 THEME INJECTION
+    //  THEME INJECTION
     final themeProvider = Provider.of<ThemeProvider>(context);
     final theme = CupertinoTheme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -63,7 +62,7 @@ class HomeScreenState extends State<HomeScreen> {
         : CupertinoColors.systemGrey;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // 🛠️ DYNAMIC STATUS BAR: Automatically flips battery/wifi icon colors based on theme
+      //  DYNAMIC STATUS BAR: Automatically flips battery/wifi icon colors based on theme
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: ScaffoldMessenger(
         child: Scaffold(
@@ -102,7 +101,7 @@ class HomeScreenState extends State<HomeScreen> {
                     backgroundColor: theme.scaffoldBackgroundColor,
                     tabBar: CupertinoTabBar(
                       height: 60,
-                      // 🎨 APPLIED THEME COLORS
+                      //  APPLIED THEME COLORS
                       backgroundColor: navBgColor,
                       activeColor: activeColor,
                       inactiveColor: inactiveColor,
@@ -189,7 +188,7 @@ class CustomHeaderDelegate extends SliverPersistentHeaderDelegate {
   CustomHeaderDelegate({required this.title, this.isHome = false, this.isSetting = false});
 
   @override
-  // 🛠️ THE FIX: Added 'shrinkOffset' and 'overlapsContent' to the signature
+  //  THE FIX: Added 'shrinkOffset' and 'overlapsContent' to the signature
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);

@@ -20,7 +20,7 @@ class SettingsScreen extends StatelessWidget {
         final primaryColor = CupertinoTheme.of(context).primaryColor;
         final textColor = CupertinoColors.label.resolveFrom(context);
 
-        // 🛠️ THE FIX: Correctly check if Custom Theme is active
+        //  THE FIX: Correctly check if Custom Theme is active
         final isCustomSelected = themeProvider.currentThemeType == ThemeModeType.custom;
 
         return CupertinoActionSheet(
@@ -144,7 +144,7 @@ class CustomThemeBuilderScreen extends StatefulWidget {
 }
 
 class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
-  // 🎨 Local Draft State
+  //  Local Draft State
   late Color d_bgColor, d_primaryColor, d_cardColor, d_textColor, d_hintColor, d_iconColor;
   late Color d_navBgColor, d_botSelColor, d_botUnselColor, d_dividerColor;
   late double d_contrast;
@@ -173,7 +173,7 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
     d_contrast = p.customContrast;
   }
 
-  // 🛠️ HELPER: Apply contrast and opacity to a base color for the Preview Circle
+  //  HELPER: Apply contrast and opacity to a base color for the Preview Circle
   Color _getEffectiveColor(Color base, double opacity, double contrast) {
     HSLColor hsl = HSLColor.fromColor(base);
     // Adjust saturation based on contrast (0.0 to 2.0)

@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // 🛠️ Added Supabase
+import 'package:supabase_flutter/supabase_flutter.dart'; //  Added Supabase
 import '../../Provider/ThemeProvider.dart';
 
 class ForgetPassword extends StatefulWidget {
@@ -13,7 +13,7 @@ class ForgetPassword extends StatefulWidget {
 
 class ForgetPasswordState extends State<ForgetPassword> {
   final TextEditingController emailController = TextEditingController();
-  bool _isLoading = false; // 🛠️ Track loading state
+  bool _isLoading = false; //  Track loading state
 
   @override
   void dispose() {
@@ -21,7 +21,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
     super.dispose();
   }
 
-  // 🛠️ The Core Supabase Function
+  //  The Core Supabase Function
   Future<void> _handleResetPassword() async {
     final email = emailController.text.trim();
 
@@ -36,7 +36,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
       // 🚀 SUPABASE CALL
       await Supabase.instance.client.auth.resetPasswordForEmail(
         email,
-        // 🛠️ IMPORTANT: Configure this deep link in your Supabase Dashboard!
+        //  IMPORTANT: Configure this deep link in your Supabase Dashboard!
         redirectTo: 'io.supabase.snapquest://login-callback/',
       );
 
@@ -56,7 +56,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
     }
   }
 
-  // 🎨 Themed Feedback Dialog
+  //  Themed Feedback Dialog
   void _showDialog(String title, String message, {VoidCallback? onSuccess}) {
     final textColor = CupertinoColors.label.resolveFrom(context);
     showCupertinoDialog(
@@ -80,7 +80,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Resolution
+    //  Theme Resolution
     final theme = CupertinoTheme.of(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
     final subTextColor = CupertinoColors.secondaryLabel.resolveFrom(context);
@@ -158,7 +158,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
                                   width: 320,
                                   child: CupertinoButton.filled(
                                     borderRadius: BorderRadius.circular(15),
-                                    // 🛠️ Disable button while loading
+                                    //  Disable button while loading
                                     onPressed: _isLoading ? null : _handleResetPassword,
                                     child: _isLoading
                                         ? const CupertinoActivityIndicator(color: Colors.white)
@@ -166,7 +166,7 @@ class ForgetPasswordState extends State<ForgetPassword> {
                                   ),
                                 ),
                                 const SizedBox(height: 40),
-                                // 🛠️ Return icon for easier navigation
+                                //  Return icon for easier navigation
                                 CupertinoButton(
                                   child: Text("Back to Sign In", style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600)),
                                   onPressed: () => Navigator.pop(context),

@@ -3,14 +3,14 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // 🛠️ Added for Status Bar
+import 'package:flutter/services.dart'; //  Added for Status Bar
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server/gmail.dart';
 
 import '../../Provider/SignUpProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 import '../../HomeScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
 
@@ -163,7 +163,7 @@ class SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Resolution
+    //  Theme Resolution
     final theme = CupertinoTheme.of(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -200,7 +200,7 @@ class SignUpScreenState extends State<SignUpScreen> {
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    // 🎨 Pull background from Theme Provider
+                    //  Pull background from Theme Provider
                     color: theme.scaffoldBackgroundColor,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
                   ),

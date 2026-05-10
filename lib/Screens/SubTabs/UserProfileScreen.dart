@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/ProfileProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 import '../Tabs/ProfileScreen.dart';
 import '../../HomeScreen.dart';
 
@@ -109,7 +109,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Resolution
+    //  Theme Resolution
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = theme.brightness == Brightness.dark;

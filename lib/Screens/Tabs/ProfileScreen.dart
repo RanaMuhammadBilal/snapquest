@@ -28,7 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
 
-    // 🛠️ ULTIMATE FIX: Delay prevents background crashes during rendering
+    //  ULTIMATE FIX: Delay prevents background crashes during rendering
     Future.delayed(Duration.zero, () {
       if (mounted) {
         final provider = Provider.of<ProfileProvider>(context, listen: false);
@@ -95,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return null;
   }
 
-  // 🛠️ Central processing function
+  //  Central processing function
   Future<void> _processProfilePicture(File rawFile) async {
     final File? croppedFile = await _cropImage(rawFile);
 
@@ -271,7 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // 🛠️ NEW: Added onTap parameter to make stats clickable
+  //  NEW: Added onTap parameter to make stats clickable
   Widget _buildStatColumn(String label, String value, Color textColor, {Color? valueColor, IconData? icon, VoidCallback? onTap}) {
     return GestureDetector(
       onTap: onTap,
@@ -304,7 +304,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final provider = Provider.of<ProfileProvider>(context);
     final profileNew = provider.userProfile;
 
-    // 🎨 Dynamic Theme Colors
+    //  Dynamic Theme Colors
     final primaryColor = CupertinoTheme.of(context).primaryColor;
     final scaffoldBgColor = CupertinoTheme.of(context).scaffoldBackgroundColor;
     final cardColor = CupertinoTheme.of(context).barBackgroundColor; // Great for surfaces
@@ -657,7 +657,7 @@ class GridTabDelegate extends SliverPersistentHeaderDelegate {
 }
 
 // ============================================================================
-// 🛠️ FOLLOWERS / FOLLOWING LIST SCREEN
+//  FOLLOWERS / FOLLOWING LIST SCREEN
 // ============================================================================
 class FollowListScreen extends StatefulWidget {
   final String userId;

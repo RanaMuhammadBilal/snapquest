@@ -6,7 +6,7 @@ import 'package:snap_quest/Provider/SignInProvider.dart';
 import 'package:snap_quest/Screens/Credentials/ForgetPassword.dart';
 import 'package:snap_quest/HomeScreen.dart';
 import 'package:snap_quest/Screens/Credentials/SignUpScreen.dart';
-import 'package:snap_quest/Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import 'package:snap_quest/Provider/ThemeProvider.dart'; //  Added ThemeProvider
 
 class SignInScreen extends StatefulWidget {
   @override
@@ -42,7 +42,7 @@ class SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Injection
+    //  Theme Injection
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final signInProvider = Provider.of<SignInProvider>(context);
@@ -53,7 +53,7 @@ class SignInScreenState extends State<SignInScreen> {
     final height = MediaQuery.of(context).size.height;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // 🛠️ Dynamic status bar icons
+      //  Dynamic status bar icons
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: CupertinoPageScaffold(
         child: Column(
@@ -94,7 +94,7 @@ class SignInScreenState extends State<SignInScreen> {
                           topRight: Radius.circular(30),
                         ),
                         child: Container(
-                          // 🎨 Pulls from Theme Builder
+                          //  Pulls from Theme Builder
                           color: theme.scaffoldBackgroundColor,
                           width: double.infinity,
                           child: SingleChildScrollView(
@@ -198,7 +198,7 @@ class SignInScreenState extends State<SignInScreen> {
                                     borderRadius: BorderRadius.circular(15),
                                     onPressed: (!signInProvider.isLoading)
                                         ? () async {
-                                      // 🛠️ VALIDATION CHECK
+                                      //  VALIDATION CHECK
                                       if (emailController.text.trim().isEmpty || passwordController.text.trim().isEmpty) {
                                         showCupertinoMessage(
                                             context,

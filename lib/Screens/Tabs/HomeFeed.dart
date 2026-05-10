@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../Provider/PostProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 import '../../uiHelper.dart';
 import '../../HomeScreen.dart';
 
@@ -14,12 +14,12 @@ class HomeFeedTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Injection
+    //  Theme Injection
     final theme = CupertinoTheme.of(context);
     final provider = Provider.of<PostProvider>(context);
 
     return CupertinoPageScaffold(
-      // 🎨 Use theme-specific scaffold background
+      //  Use theme-specific scaffold background
       backgroundColor: theme.scaffoldBackgroundColor,
       child: SafeArea(
         child: NestedScrollView(
@@ -36,7 +36,7 @@ class HomeFeedTab extends StatelessWidget {
             onRefresh: () async {
               await provider.refreshFeed();
             },
-            // 🎨 Adaptive colors for the refresh spinner
+            //  Adaptive colors for the refresh spinner
             color: Colors.white,
             backgroundColor: theme.primaryColor,
             strokeWidth: 2.5,

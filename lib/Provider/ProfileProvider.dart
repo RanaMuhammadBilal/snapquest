@@ -18,7 +18,7 @@ class ProfileProvider extends ChangeNotifier {
     try {
       final currentUserId = Supabase.instance.client.auth.currentUser!.id;
 
-      // 1. 🛠️ THE FIX: Fetch posts AND join the profile data!
+      // 1.  THE FIX: Fetch posts AND join the profile data!
       final response = await Supabase.instance.client
           .from('posts')
           .select('*, profiles(*)') // <-- This gets the avatar and username
@@ -152,7 +152,7 @@ class ProfileProvider extends ChangeNotifier {
       return false;
     }
   }
-  // 🛠️ Add this to ProfileProvider.dart
+  //  Add this to ProfileProvider.dart
   void clearProfileData() {
     _userProfile = null;
     userPosts = [];

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/NotificationProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Import ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Import ThemeProvider
 import '../../HomeScreen.dart';
 import '../SubTabs/UserProfileScreen.dart';
 import 'ProfileScreen.dart';
@@ -18,7 +18,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<NotificationProvider>(context);
-    final theme = CupertinoTheme.of(context); // 🎨 Get Theme
+    final theme = CupertinoTheme.of(context); //  Get Theme
     final textColor = CupertinoColors.label.resolveFrom(context);
 
     final now = DateTime.now();
@@ -40,11 +40,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }
 
     return CupertinoPageScaffold(
-      backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed BG
+      backgroundColor: theme.scaffoldBackgroundColor, //  Themed BG
       child: SafeArea(
         child: RefreshIndicator(
           color: Colors.white,
-          backgroundColor: theme.primaryColor, // 🎨 Matches Primary Color
+          backgroundColor: theme.primaryColor, //  Matches Primary Color
           onRefresh: () async {
             await provider.fetchNotifications();
           },
@@ -298,14 +298,14 @@ class _NotificationTileState extends State<NotificationTile> {
     final type = widget.notification['type'];
     final timeAgo = _formatTimeAgo(widget.notification['created_at']);
 
-    // 🎨 Dynamic Theme Colors
+    //  Dynamic Theme Colors
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
     final subTextColor = CupertinoColors.secondaryLabel.resolveFrom(context);
 
     final bool isUnread = widget.notification['is_read'] == false;
-    // 🎨 Use Primary color with low opacity for unread highlight
+    //  Use Primary color with low opacity for unread highlight
     final backgroundColor = isUnread
         ? theme.primaryColor.withOpacity(0.1)
         : Colors.transparent;
@@ -338,7 +338,7 @@ class _NotificationTileState extends State<NotificationTile> {
       child: Container(
         decoration: BoxDecoration(
             color: backgroundColor,
-            // 🎨 Subtle Divider
+            //  Subtle Divider
             border: Border(
                 bottom: BorderSide(
                   color: themeProvider.currentThemeType == ThemeModeType.custom
@@ -413,7 +413,7 @@ class _NotificationTileState extends State<NotificationTile> {
                   padding: EdgeInsets.zero,
                   color: _isFollowing
                       ? CupertinoColors.systemGrey5.resolveFrom(context)
-                      : theme.primaryColor, // 🎨 Uses theme primary
+                      : theme.primaryColor, //  Uses theme primary
                   borderRadius: BorderRadius.circular(8),
                   onPressed: _isActionLoading ? null : _toggleFollow,
                   child: _isActionLoading

@@ -8,7 +8,6 @@ import 'package:snap_quest/Provider/SearchProvider.dart';
 import 'package:snap_quest/Provider/ThemeProvider.dart';
 import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'Provider/NotificationProvider.dart';
 import 'Provider/SignInProvider.dart';
 import 'Provider/SignUpProvider.dart';
@@ -52,7 +51,7 @@ class MyApp extends StatelessWidget {
           return CupertinoApp(
             debugShowCheckedModeBanner: false,
 
-            // 🛠️ THE FIX IS RIGHT HERE: Use the new pure Cupertino getter!
+            //  THE FIX IS RIGHT HERE: Use the new pure Cupertino getter!
             theme: themeProvider.getCupertinoTheme(context),
 
             localizationsDelegates: const [

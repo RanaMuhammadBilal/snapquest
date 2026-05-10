@@ -16,7 +16,7 @@ class SearchProvider extends ChangeNotifier {
     loadRecentSearches();
   }
 
-  // 🛠️ Search Supabase for usernames
+  //  Search Supabase for usernames
   Future<void> searchUsers(String query) async {
     if (query.trim().isEmpty) {
       _searchResults = [];
@@ -52,7 +52,7 @@ class SearchProvider extends ChangeNotifier {
   }
 
   // ==========================================
-  // 🛠️ SHARED PREFERENCES (RECENT HISTORY)
+  //  SHARED PREFERENCES (RECENT HISTORY)
   // ==========================================
 
   Future<void> loadRecentSearches() async {

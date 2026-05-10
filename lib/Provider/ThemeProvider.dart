@@ -8,7 +8,7 @@ class ThemeProvider extends ChangeNotifier {
   ThemeModeType _currentThemeType = ThemeModeType.system;
   ThemeModeType get currentThemeType => _currentThemeType;
 
-  // 🎨 Custom Theme Variables
+  //  Custom Theme Variables
   Color _customBgColor = Colors.white;
   Color _customPrimaryColor = CupertinoColors.activeBlue;
   Color _customCardColor = CupertinoColors.white;
@@ -101,7 +101,7 @@ class ThemeProvider extends ChangeNotifier {
       case ThemeModeType.dark:
         return const CupertinoThemeData(brightness: Brightness.dark, primaryColor: CupertinoColors.activeBlue, scaffoldBackgroundColor: CupertinoColors.black, barBackgroundColor: CupertinoColors.black);
       case ThemeModeType.sqLight:
-      // 🛠️ CHANGED: Set to pure white (0xFFFFFFFF)
+      //  CHANGED: Set to pure white (0xFFFFFFFF)
         return const CupertinoThemeData(brightness: Brightness.light, primaryColor: Color(0xFFFF6B6B), scaffoldBackgroundColor: CupertinoColors.white, barBackgroundColor: CupertinoColors.white);
       case ThemeModeType.sqDark:
         return const CupertinoThemeData(brightness: Brightness.dark, primaryColor: Color(0xFF38BDF8), scaffoldBackgroundColor: Color(0xFF0F172A), barBackgroundColor: Color(0xFF0F172A));
@@ -136,7 +136,7 @@ class ThemeProvider extends ChangeNotifier {
   ThemeData _buildLight() => ThemeData(brightness: Brightness.light, primaryColor: CupertinoColors.activeBlue, scaffoldBackgroundColor: CupertinoColors.white, cardColor: CupertinoColors.white);
   ThemeData _buildDark() => ThemeData(brightness: Brightness.dark, primaryColor: CupertinoColors.activeBlue, scaffoldBackgroundColor: Colors.black, cardColor: const Color(0xFF121212));
 
-  // 🛠️ Synchronized with Cupertino for sqLight
+  //  Synchronized with Cupertino for sqLight
   ThemeData _buildSnapQuestLight() => ThemeData(brightness: Brightness.light, primaryColor: const Color(0xFFFF6B6B), scaffoldBackgroundColor: CupertinoColors.white, cardColor: CupertinoColors.white);
 
   ThemeData _buildSnapQuestDark() => ThemeData(brightness: Brightness.dark, primaryColor: const Color(0xFF38BDF8), scaffoldBackgroundColor: const Color(0xFF0F172A), cardColor: const Color(0xFF1E293B));

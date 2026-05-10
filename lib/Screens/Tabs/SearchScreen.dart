@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/SearchProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Import ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Import ThemeProvider
 import '../../HomeScreen.dart';
 import '../SubTabs/UserProfileScreen.dart';
 
@@ -42,12 +42,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<SearchProvider>(context);
-    final theme = CupertinoTheme.of(context); // 🎨 Get Theme
+    final theme = CupertinoTheme.of(context); //  Get Theme
     final textColor = CupertinoColors.label.resolveFrom(context);
     final isSearching = _searchController.text.trim().isNotEmpty;
 
     return CupertinoPageScaffold(
-      backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed BG
+      backgroundColor: theme.scaffoldBackgroundColor, //  Themed BG
       child: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
@@ -63,7 +63,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: CupertinoSearchTextField(
                   controller: _searchController,
                   placeholder: "Search",
-                  // 🎨 Ensure text is visible in custom themes
+                  //  Ensure text is visible in custom themes
                   style: TextStyle(color: textColor),
                   placeholderStyle: TextStyle(color: CupertinoColors.secondaryLabel.resolveFrom(context)),
                   onChanged: _onSearchChanged,
@@ -250,7 +250,7 @@ class _UserSearchTileState extends State<UserSearchTile> {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final bool isMe = currentUserId == widget.user['id'];
 
-    // 🎨 Theme Resolution
+    //  Theme Resolution
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
@@ -260,7 +260,7 @@ class _UserSearchTileState extends State<UserSearchTile> {
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       child: Container(
-        // 🎨 Subtle Separation
+        //  Subtle Separation
         decoration: BoxDecoration(
             border: Border(
                 bottom: BorderSide(

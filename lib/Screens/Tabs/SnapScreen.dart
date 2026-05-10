@@ -11,7 +11,7 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:provider/provider.dart';
 
 import '../../Provider/PostProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 
 class SnapScreen extends StatefulWidget {
   const SnapScreen({super.key});
@@ -207,7 +207,7 @@ class _SnapScreenState extends State<SnapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Injection
+    //  Theme Injection
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
@@ -420,7 +420,7 @@ class _SnapScreenState extends State<SnapScreen> {
                 builder: (BuildContext context, ScrollController scrollController) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: theme.scaffoldBackgroundColor, // 🎨 Themed Gallery Background
+                      color: theme.scaffoldBackgroundColor, //  Themed Gallery Background
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(1)),
                     ),
                     child: Material(
@@ -443,7 +443,7 @@ class _SnapScreenState extends State<SnapScreen> {
                                       child: DropdownButton<AssetPathEntity>(
                                         value: _selectedAlbum,
                                         focusColor: Colors.transparent,
-                                        dropdownColor: theme.scaffoldBackgroundColor, // 🎨 Themed dropdown
+                                        dropdownColor: theme.scaffoldBackgroundColor, //  Themed dropdown
                                         borderRadius: BorderRadius.circular(16),
                                         elevation: 4,
                                         icon: Padding(
@@ -636,7 +636,7 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Resolution
+    //  Theme Resolution
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
@@ -659,7 +659,7 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
     return Stack(
       children: [
         CupertinoPageScaffold(
-          backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed Matte Background
+          backgroundColor: theme.scaffoldBackgroundColor, //  Themed Matte Background
           navigationBar: CupertinoNavigationBar(
             middle: Text("New Snap", style: TextStyle(color: textColor)),
             backgroundColor: theme.scaffoldBackgroundColor,
@@ -679,7 +679,7 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                     maxLines: 3, minLines: 1, maxLength: 500,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: CupertinoColors.systemFill.resolveFrom(context), // 🎨 Adaptive Input BG
+                      color: CupertinoColors.systemFill.resolveFrom(context), //  Adaptive Input BG
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
@@ -693,7 +693,7 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Iconsax.magicpen_copy, size: 28, color: iconColor), // 🎨 Themed Icon
+                            Icon(Iconsax.magicpen_copy, size: 28, color: iconColor), //  Themed Icon
                             const SizedBox(height: 4),
                             Text("Edit", style: TextStyle(fontSize: 12, color: textColor)),
                           ],

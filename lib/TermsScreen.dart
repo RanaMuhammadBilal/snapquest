@@ -1,12 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
 
-  // 🎨 Helper widget to keep the code clean for bullet points
+  //  Helper widget to keep the code clean for bullet points
   Widget _buildBullet(String text, Color textColor) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0, left: 8.0),
@@ -25,7 +25,7 @@ class TermsScreen extends StatelessWidget {
     );
   }
 
-  // 🎨 Helper widget for section headers
+  //  Helper widget for section headers
   Widget _buildSectionHeader(String title, Color textColor) {
     return Padding(
       padding: const EdgeInsets.only(top: 24.0, bottom: 8.0),
@@ -38,7 +38,7 @@ class TermsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Extraction
+    //  Theme Extraction
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -52,7 +52,7 @@ class TermsScreen extends StatelessWidget {
         : (isDark ? const Color(0xFF1C1C1E) : CupertinoColors.white);
 
     return CupertinoPageScaffold(
-      backgroundColor: theme.scaffoldBackgroundColor, // 🎨 Themed BG
+      backgroundColor: theme.scaffoldBackgroundColor, //  Themed BG
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Back',
         middle: Text("Terms & Conditions", style: TextStyle(color: textColor)),
@@ -65,11 +65,11 @@ class TermsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16.0),
           child: Container(
             decoration: BoxDecoration(
-              color: cardColor, // 🎨 Dynamic Card Surface
+              color: cardColor, //  Dynamic Card Surface
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  // 🎨 Subtle shadow that fades in dark mode
+                  //  Subtle shadow that fades in dark mode
                   color: isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 5),
@@ -80,7 +80,7 @@ class TermsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // --- HEADER ---
+                // HEADER 
                 Text(
                   "Terms & Conditions – SnapQuest",
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: textColor),
@@ -146,7 +146,7 @@ class TermsScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: CupertinoColors.systemFill.resolveFrom(context), // 🎨 Adaptive Fill
+                    color: CupertinoColors.systemFill.resolveFrom(context), //  Adaptive Fill
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -159,7 +159,7 @@ class TermsScreen extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: theme.primaryColor // 🎨 Brand Primary
+                              color: theme.primaryColor //  Brand Primary
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),

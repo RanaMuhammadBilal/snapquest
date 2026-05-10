@@ -17,7 +17,7 @@ class NotificationProvider extends ChangeNotifier {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return;
 
-    // 🛠️ THE FIX: Only listen for NEW notifications or DELETED ones.
+    //  THE FIX: Only listen for NEW notifications or DELETED ones.
     // Do NOT listen for updates, or markAllAsRead will cause an infinite loop!
     _realtimeChannel = Supabase.instance.client
         .channel('public:notifications')

@@ -48,10 +48,10 @@ class PostProvider extends ChangeNotifier {
         final authorId = post['user_id'];
         post['is_following'] = followedUserIds.contains(authorId);
         post['is_me'] = authorId == currentUserId;
-        post['has_liked'] = likedPostIds.contains(post['id']); // 🛠️ NEW: Did I like this?
+        post['has_liked'] = likedPostIds.contains(post['id']); //  NEW: Did I like this?
       }
 
-      // 🛠️ 4. THE CORRECTED ALGORITHM: 3-Tier Priority + Date Sorting
+      //  4. THE CORRECTED ALGORITHM: 3-Tier Priority + Date Sorting
       rawPosts.sort((a, b) {
         // Priority 1: Is it MY post? (Put it at the very top)
         if (a['is_me'] && !b['is_me']) return -1;
@@ -83,7 +83,7 @@ class PostProvider extends ChangeNotifier {
     notifyListeners();
     await fetchFeed();
   }
-  // 🛠️ Return a String so we know exactly WHAT went wrong
+  //  Return a String so we know exactly WHAT went wrong
   Future<String?> uploadSnap(File imageFile, String caption) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return "User not logged in.";
@@ -115,14 +115,14 @@ class PostProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint("Error uploading snap: $e");
 
-      // 🛠️ Check if Supabase threw our custom daily limit error
+      //  Check if Supabase threw our custom daily limit error
       if (e.toString().contains('DAILY_LIMIT_REACHED')) {
         return "You've already posted your Snap for today! Come back tomorrow to keep your streak going. 🔥";
       }
       return "Something went wrong. Please try again.";
     }
   }
-  // 🛠️ NEW: Fetch comments for a specific post
+  //  NEW: Fetch comments for a specific post
   Future<List<dynamic>> fetchComments(String postId) async {
     try {
       final response = await Supabase.instance.client
@@ -137,7 +137,7 @@ class PostProvider extends ChangeNotifier {
     }
   }
 
-  // 🛠️ NEW: Post a comment, notify the owner, and update local count
+  //  NEW: Post a comment, notify the owner, and update local count
   Future<dynamic> postComment(String postId, String postOwnerId, String content) async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return null;
@@ -161,7 +161,7 @@ class PostProvider extends ChangeNotifier {
         });
       }
 
-      // 3. 🛠️ UPDATE LOCAL POST COUNT so the UI updates instantly!
+      // 3.  UPDATE LOCAL POST COUNT so the UI updates instantly!
       final postIndex = posts.indexWhere((p) => p['id'] == postId);
       if (postIndex != -1) {
         final currentCount = int.tryParse(posts[postIndex]['comment_count']?.toString() ?? '0') ?? 0;

@@ -99,18 +99,18 @@ class SupabaseService {
 
   Future<void> signOut(BuildContext context) async {
     try {
-      // 🛠️ FIX 1: Clear Focus to prevent the "FocusScopeNode" crash
+
       // This tells the CupertinoTabScaffold to stop looking at the current tab.
       FocusScope.of(context).unfocus();
 
-      // 🛠️ FIX 2: Sign out from Supabase
+      //  Sign out from Supabase
       await Supabase.instance.client.auth.signOut();
 
-      // 🛠️ FIX 3: Clear Shared Preferences (History)
+      //  Clear Shared Preferences (History)
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('recent_searches');
 
-      // 🛠️ FIX 4: Small delay to let the UI finish its current frame
+      // Small delay to let the UI finish its current frame
       // then trigger the full app restart.
       if (context.mounted) {
         Future.delayed(const Duration(milliseconds: 100), () {

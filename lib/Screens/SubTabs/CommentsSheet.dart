@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../Provider/PostProvider.dart';
-import '../../Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
 
 class CommentsSheet extends StatefulWidget {
   final String postId;
@@ -79,7 +79,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // 🎨 Theme Extraction
+    //  Theme Extraction
     final theme = CupertinoTheme.of(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final textColor = CupertinoColors.label.resolveFrom(context);
@@ -91,12 +91,12 @@ class _CommentsSheetState extends State<CommentsSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor, // 🎨 Themed BG
+        color: theme.scaffoldBackgroundColor, //  Themed BG
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         children: [
-          // 🛠️ UI IMPROVEMENT: Standard iOS Draggable Handle
+          //  UI IMPROVEMENT: Standard iOS Draggable Handle
           const SizedBox(height: 10),
           Container(
             width: 40, height: 5,
@@ -197,11 +197,11 @@ class _CommentsSheetState extends State<CommentsSheet> {
                     child: CupertinoTextField(
                       controller: _commentController,
                       placeholder: "Add a comment...",
-                      style: TextStyle(color: textColor), // 🎨 Themed Input Text
+                      style: TextStyle(color: textColor), //  Themed Input Text
                       placeholderStyle: TextStyle(color: CupertinoColors.placeholderText.resolveFrom(context)),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       decoration: BoxDecoration(
-                          color: CupertinoColors.systemFill.resolveFrom(context), // 🎨 Adaptive Fill
+                          color: CupertinoColors.systemFill.resolveFrom(context), //  Adaptive Fill
                           borderRadius: BorderRadius.circular(20)
                       ),
                     ),
@@ -215,7 +215,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         "Post",
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: theme.primaryColor // 🎨 Themed Primary
+                            color: theme.primaryColor //  Themed Primary
                         )
                     ),
                   ),

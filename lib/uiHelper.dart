@@ -8,12 +8,12 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'Provider/PostProvider.dart';
-import 'Provider/ThemeProvider.dart'; // 🛠️ Added ThemeProvider
+import 'Provider/ThemeProvider.dart'; //  Added ThemeProvider
 import 'Screens/SubTabs/CommentsSheet.dart';
 import 'Screens/SubTabs/UserProfileScreen.dart';
 
 class UiHelper {
-  // 🎨 HELPER: Get dynamic colors based on theme type
+  //  HELPER: Get dynamic colors based on theme type
   Color _getIconColor(BuildContext context, ThemeProvider provider) {
     return provider.currentThemeType == ThemeModeType.custom
         ? provider.customIconColor
@@ -31,14 +31,14 @@ class UiHelper {
         child: CupertinoTextField(
           controller: controller,
           placeholder: hint,
-          style: TextStyle(color: textColor), // 🎨 Themed Text
+          style: TextStyle(color: textColor), //  Themed Text
           placeholderStyle: TextStyle(color: CupertinoColors.placeholderText.resolveFrom(context)),
           clearButtonMode: obscureCheck ? OverlayVisibilityMode.never : OverlayVisibilityMode.editing,
           obscureText: obscureCheck ? obscurePassword : false,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           prefix: Padding(
             padding: const EdgeInsets.only(left: 8),
-            child: Icon(icon.icon, color: _getIconColor(context, provider)), // 🎨 Themed Icon
+            child: Icon(icon.icon, color: _getIconColor(context, provider)), //  Themed Icon
           ),
           suffix: obscureCheck ? GestureDetector(
             onTap: onSuffixIconTap,
@@ -51,7 +51,7 @@ class UiHelper {
             ),
           ) : null,
           decoration: BoxDecoration(
-            color: CupertinoColors.systemFill.resolveFrom(context), // 🎨 Adaptive background
+            color: CupertinoColors.systemFill.resolveFrom(context), //  Adaptive background
             borderRadius: BorderRadius.circular(12),
           ),
         ),
@@ -131,7 +131,7 @@ class UiHelper {
 
   void showCustomSnackBar(BuildContext context, String message) {
     ScaffoldMessenger.of(context).clearSnackBars();
-    // 🎨 Resolve a high-contrast background for the snackbar
+    //  Resolve a high-contrast background for the snackbar
     final bool isDark = CupertinoTheme.of(context).brightness == Brightness.dark;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -277,7 +277,7 @@ class _PostCardState extends State<PostCard> {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
-      color: theme.scaffoldBackgroundColor, // 🎨 Dynamic card surface
+      color: theme.scaffoldBackgroundColor, //  Dynamic card surface
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -300,7 +300,7 @@ class _PostCardState extends State<PostCard> {
                         child: avatarUrl == null ? Icon(CupertinoIcons.person, color: subTextColor) : null,
                       ),
                       const SizedBox(width: 10),
-                      Text(username, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)), // 🎨 Themed Text
+                      Text(username, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)), //  Themed Text
                     ],
                   ),
                 ),
@@ -313,7 +313,7 @@ class _PostCardState extends State<PostCard> {
                         ? const CupertinoActivityIndicator(radius: 7)
                         : Text(
                       "Follow",
-                      style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14), // 🎨 Themed Primary
+                      style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14), //  Themed Primary
                     ),
                   ),
                 ],
