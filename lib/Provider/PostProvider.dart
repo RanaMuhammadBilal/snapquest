@@ -52,20 +52,28 @@ class PostProvider extends ChangeNotifier {
       }
 
       //  4. THE CORRECTED ALGORITHM: 3-Tier Priority + Date Sorting
+      // 4. THE TIME-FIRST ALGORITHM: Date Sorting + 3-Tier Tie-Breaker
       rawPosts.sort((a, b) {
-        // Priority 1: Is it MY post? (Put it at the very top)
+        DateTime dateA = DateTime.parse(a['created_at']);
+        DateTime dateB = DateTime.parse(b['created_at']);
+
+        // Priority 1: Strictly by Newest Date (Descending)
+        int dateComparison = dateB.compareTo(dateA);
+
+        if (dateComparison != 0) {
+          return dateComparison; // If dates are different, the newer post goes to the top
+        }
+
+        // Priority 2: If timestamps are EXACTLY the same, YOUR post goes on top
         if (a['is_me'] && !b['is_me']) return -1;
         if (!a['is_me'] && b['is_me']) return 1;
 
-        // Priority 2: Is it from someone I FOLLOW? (Put it below my posts, but above strangers)
+        // Priority 3: If timestamps are the same and neither is yours, a FOLLOWED user goes on top
         if (a['is_following'] && !b['is_following']) return -1;
         if (!a['is_following'] && b['is_following']) return 1;
 
-        // Priority 3: If they are in the exact same group (e.g., both are strangers, or both are my posts)
-        // Sort them strictly by Newest Date.
-        DateTime dateA = DateTime.parse(a['created_at']);
-        DateTime dateB = DateTime.parse(b['created_at']);
-        return dateB.compareTo(dateA); // Descending (newest first)
+        // If everything is exactly identical, keep their original order
+        return 0;
       });
 
       posts = rawPosts;

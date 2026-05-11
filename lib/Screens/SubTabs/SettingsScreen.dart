@@ -4,6 +4,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 
 import '../../Provider/ThemeProvider.dart';
+import '../../TermsScreen.dart';
 // import '../../TermsScreen.dart'; // Ensure path is correct
 
 // ============================================================================
@@ -124,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
                   title: Text('Terms and Conditions', style: TextStyle(color: textColor)),
                   trailing: const CupertinoListTileChevron(),
                   onTap: () {
-                    // Navigator.push(context, CupertinoPageRoute(builder: (context) => TermsScreen()));
+                    Navigator.push(context, CupertinoPageRoute(builder: (context) => TermsScreen()));
                   },
                 ),
               ],

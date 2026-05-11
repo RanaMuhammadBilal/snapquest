@@ -354,6 +354,7 @@ class SignUpScreenState extends State<SignUpScreen> {
                           child: CupertinoButton.filled(
                             onPressed: (canSignUp && !signUpProvider.isLoading)
                                 ? () async {
+                              FocusManager.instance.primaryFocus?.unfocus();
                               await signUpProvider.signUp(
                                 name: nameController.text,
                                 email: emailController.text,

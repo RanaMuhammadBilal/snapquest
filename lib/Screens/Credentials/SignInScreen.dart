@@ -207,6 +207,7 @@ class SignInScreenState extends State<SignInScreen> {
                                         );
                                         return; // Stop execution here
                                       }
+                                      FocusManager.instance.primaryFocus?.unfocus();
 
                                       // Existing Sign-In Logic
                                       await signInProvider.signIn(

@@ -267,17 +267,38 @@ class _PostCardState extends State<PostCard> {
     final String username = profile['username'] ?? "user";
     final String? avatarUrl = profile['avatar_url'];
     final String imageUrl = widget.post['image_url'] ?? '';
-    final String fullCaption = widget.post['caption'] ?? "";
+
+    // 🛠️ CAPTION FIX STARTS HERE
+    // .trim() removes excessive spaces at the very beginning and end
+    final String fullCaption = (widget.post['caption'] ?? "").toString().trim();
     final int commentCount = int.tryParse(widget.post['comment_count']?.toString() ?? '0') ?? 0;
     final String timeAgo = _formatTimeAgo(widget.post['created_at']);
 
     const int charLimit = 70;
-    final bool isLong = fullCaption.length > charLimit;
-    final String displayCaption = (_isExpanded || !isLong) ? fullCaption : "${fullCaption.substring(0, charLimit)}...";
+
+    // Check if it's over 70 chars OR if it contains more than 1 line break
+    final int newlineCount = '\n'.allMatches(fullCaption).length;
+    final bool isLong = fullCaption.length > charLimit || newlineCount > 1;
+
+    String displayCaption = fullCaption;
+
+    if (!_isExpanded && isLong) {
+      // 1. Cut the text at 70 characters if needed
+      String truncated = fullCaption.length > charLimit
+          ? fullCaption.substring(0, charLimit)
+          : fullCaption;
+
+      // 2. Flatten any newlines into a single space so it fits beautifully in maxLines: 2
+      // This ensures the "... more" button is never pushed out of the screen.
+      truncated = truncated.replaceAll('\n', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+      displayCaption = "$truncated...";
+    }
+    // 🛠️ CAPTION FIX ENDS HERE
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
-      color: theme.scaffoldBackgroundColor, //  Dynamic card surface
+      color: theme.scaffoldBackgroundColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -300,7 +321,7 @@ class _PostCardState extends State<PostCard> {
                         child: avatarUrl == null ? Icon(CupertinoIcons.person, color: subTextColor) : null,
                       ),
                       const SizedBox(width: 10),
-                      Text(username, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)), //  Themed Text
+                      Text(username, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
                     ],
                   ),
                 ),
@@ -313,7 +334,7 @@ class _PostCardState extends State<PostCard> {
                         ? const CupertinoActivityIndicator(radius: 7)
                         : Text(
                       "Follow",
-                      style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14), //  Themed Primary
+                      style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),
                 ],
@@ -415,6 +436,7 @@ class _PostCardState extends State<PostCard> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () { if (isLong) setState(() => _isExpanded = !_isExpanded); },
                 child: RichText(
+                  // When expanded, we allow infinite lines to show all the spacing
                   maxLines: _isExpanded ? null : 2,
                   text: TextSpan(
                     style: TextStyle(color: textColor, fontSize: 14, height: 1.3),

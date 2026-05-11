@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -11,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import '../../Provider/ProfileProvider.dart';
 import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
+import '../../SupabaseService.dart';
 import '../../UiHelper.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -27,6 +29,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _usernameController;
   late TextEditingController _bioController;
 
+  bool _isCheckingUsername = false;
+  bool? _isUsernameAvailable;
+  Timer? _debounce;
   bool _isSaving = false;
   bool _hasChanges = false;
   final UiHelper _uiHelper = UiHelper();
@@ -52,6 +57,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _usernameController.dispose();
     _bioController.dispose();
     super.dispose();
+  }
+
+  // 🛠️ 1. FIXED USERNAME LOGIC
+  void _onUsernameChanged(String value) {
+    if (value.isEmpty) {
+      setState(() {
+        _isUsernameAvailable = null;
+        _isCheckingUsername = false;
+      });
+      return;
+    }
+
+    // If the user types their current username, it's automatically theirs and valid!
+    if (value == widget.currentProfile['username']) {
+      if (_debounce?.isActive ?? false) _debounce!.cancel();
+      setState(() {
+        _isUsernameAvailable = true;
+        _isCheckingUsername = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _isCheckingUsername = true;
+      _isUsernameAvailable = null;
+    });
+
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      final isAvailable = await SupabaseService().isUsernameAvailable(value);
+      if (mounted) {
+        setState(() {
+          _isUsernameAvailable = isAvailable;
+          _isCheckingUsername = false;
+        });
+      }
+    });
   }
 
   Future<File?> _cropImage(File imageFile) async {
@@ -155,12 +197,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_hasChanges != hasChanged) setState(() => _hasChanges = hasChanged);
   }
 
+  // 🛠️ 2. CHECK IF WE CAN SAVE
+  bool get canSave =>
+      _hasChanges &&
+          !_isCheckingUsername &&
+          _isUsernameAvailable != false && // Fails if explicit false (taken)
+          _nameController.text.trim().isNotEmpty &&
+          _usernameController.text.trim().isNotEmpty;
+
   Future<void> _handleSave() async {
     FocusScope.of(context).unfocus();
-    if (_nameController.text.isEmpty || _usernameController.text.isEmpty) {
-      _uiHelper.showCustomSnackBar(context, "Name and Username cannot be empty!");
-      return;
-    }
     setState(() => _isSaving = true);
     final success = await Provider.of<ProfileProvider>(context, listen: false).updateProfile(
       name: _nameController.text.trim(),
@@ -250,8 +296,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ? const CupertinoActivityIndicator()
               : CupertinoButton(
             padding: EdgeInsets.zero,
-            onPressed: _hasChanges ? _handleSave : null,
-            child: Text("Save", style: TextStyle(fontWeight: FontWeight.bold, color: _hasChanges ? theme.primaryColor : CupertinoColors.systemGrey)),
+            // 🛠️ 3. USE THE NEW 'canSave' VARIABLE HERE
+            onPressed: canSave ? _handleSave : null,
+            child: Text("Save", style: TextStyle(fontWeight: FontWeight.bold, color: canSave ? theme.primaryColor : CupertinoColors.systemGrey)),
           ),
         ),
         child: SafeArea(
@@ -292,9 +339,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   const SizedBox(height: 20),
                   Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("USERNAME", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: subHeaderColor))),
-                  _uiHelper.customTextFieldUsername(
-                    icon: Icon(Iconsax.link_1, color: tp.currentThemeType == ThemeModeType.custom ? tp.customIconColor : subHeaderColor),
-                    controller: _usernameController, hint: "username", width: double.infinity,
+                  UiHelper().customTextFieldUsername(
+                    icon: const Icon(CupertinoIcons.at),
+                    controller: _usernameController,
+                    hint: "Username",
+                    width: double.infinity,
+                    onChanged: _onUsernameChanged,
+                    suffix: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: _isCheckingUsername
+                          ? const CupertinoActivityIndicator(radius: 8)
+                          : _isUsernameAvailable == true
+                          ? const Icon(CupertinoIcons.check_mark_circled_solid, color: CupertinoColors.activeGreen, size: 20)
+                          : _isUsernameAvailable == false
+                          ? const Icon(CupertinoIcons.clear_circled_solid, color: CupertinoColors.destructiveRed, size: 20)
+                          : const SizedBox.shrink(),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("BIO", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: subHeaderColor))),
