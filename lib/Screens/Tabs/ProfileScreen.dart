@@ -1,14 +1,11 @@
 import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../Provider/NotificationProvider.dart';
 import '../../Provider/ProfileProvider.dart';
-import '../../Provider/SearchProvider.dart';
 import '../../SupabaseService.dart';
 import '../../HomeScreen.dart';
 import '../../UiHelper.dart';
@@ -310,7 +307,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final cardColor = CupertinoTheme.of(context).barBackgroundColor; // Great for surfaces
     final textColor = CupertinoColors.label.resolveFrom(context);
 
-    final streakCount = profileNew?['streak_count']?.toString() ?? "0";
+    final streakCount = profileNew?['current_streak']?.toString() ?? "0";
     final followersCount = profileNew?['followers_count']?.toString() ?? "0";
     final followingCount = profileNew?['following_count']?.toString() ?? "0";
     final username = profileNew?['username']?.toString() ?? "";
