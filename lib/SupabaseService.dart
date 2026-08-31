@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'Screens/Credentials/SignUpScreen.dart';
 import 'main.dart';
@@ -11,6 +12,39 @@ import 'main.dart';
 final supabase = Supabase.instance.client;
 
 class SupabaseService {
+  Future<void> setupFCM() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+    
+    FirebaseMessaging messaging = FirebaseMessaging.instance;
+    
+    // Request permission (mostly for iOS, Android 13+)
+    NotificationSettings settings = await messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    if (settings.authorizationStatus == AuthorizationStatus.authorized || settings.authorizationStatus == AuthorizationStatus.provisional) {
+      String? token = await messaging.getToken();
+      if (token != null) {
+        try {
+          // Save to Supabase
+          await supabase.from('profiles').update({'fcm_token': token}).eq('id', user.id);
+        } catch (e) {
+          debugPrint('Error saving FCM token: $e');
+        }
+      }
+      
+      // Listen to token refreshes
+      messaging.onTokenRefresh.listen((newToken) async {
+        try {
+          await supabase.from('profiles').update({'fcm_token': newToken}).eq('id', user.id);
+        } catch (e) {}
+      });
+    }
+  }
+
   // Sign Up with Email
   Future<User?> signUpWithEmail({required String name ,required String email, required String password}) async {
     try {
@@ -112,11 +146,11 @@ class SupabaseService {
 
       // Small delay to let the UI finish its current frame
       // then trigger the full app restart.
-      if (context.mounted) {
-        Future.delayed(const Duration(milliseconds: 100), () {
+      Future.delayed(const Duration(milliseconds: 100), () {
+        if (context.mounted) {
           RestartWidget.restartApp(context);
-        });
-      }
+        }
+      });
     } catch (e) {
       debugPrint("Sign out error: $e");
     }
@@ -151,6 +185,54 @@ class SupabaseService {
       return response == null;
     } catch (e) {
       return false; // Assume unavailable on error
+    }
+  }
+
+  // Block a user
+  Future<void> blockUser(String blockedId) async {
+    final currentUserId = supabase.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    try {
+      await supabase.from('blocks').insert({
+        'blocker_id': currentUserId,
+        'blocked_id': blockedId,
+      });
+      // Optionally remove follows in both directions
+      await supabase.from('follows').delete().eq('follower_id', currentUserId).eq('following_id', blockedId);
+      await supabase.from('follows').delete().eq('follower_id', blockedId).eq('following_id', currentUserId);
+    } catch (e) {
+      debugPrint("Error blocking user: $e");
+    }
+  }
+
+  // Report a user or post
+  Future<void> reportContent({required String reportedUserId, String? postId, required String reason}) async {
+    final currentUserId = supabase.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    try {
+      await supabase.from('reports').insert({
+        'reporter_id': currentUserId,
+        'reported_user_id': reportedUserId,
+        'post_id': postId,
+        'reason': reason,
+      });
+    } catch (e) {
+      debugPrint("Error reporting content: $e");
+    }
+  }
+
+  // Delete User Account
+  Future<bool> deleteAccount(BuildContext context) async {
+    try {
+      // Call the secure RPC function
+      await supabase.rpc('delete_user_account');
+      
+      // Clear local state and log out
+      await signOut(context);
+      return true;
+    } catch (e) {
+      debugPrint("Error deleting account: $e");
+      return false;
     }
   }
 

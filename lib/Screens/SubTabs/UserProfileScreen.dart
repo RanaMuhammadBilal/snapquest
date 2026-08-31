@@ -95,6 +95,44 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  void _showUserActionSheet() {
+    showCupertinoModalPopup(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              SupabaseService().reportContent(
+                reportedUserId: widget.user['id'],
+                reason: 'Inappropriate user profile',
+              );
+              UiHelper().showCustomSnackBar(context, "User reported. We will review their profile shortly.");
+            },
+            child: const Text('Report User', style: TextStyle(color: CupertinoColors.destructiveRed)),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              SupabaseService().blockUser(widget.user['id']);
+              UiHelper().showCustomSnackBar(context, "User blocked. You will no longer see their content.");
+              // Optionally navigate back since they are blocked
+              Future.delayed(const Duration(seconds: 1), () {
+                if (mounted) Navigator.pop(this.context);
+              });
+            },
+            child: const Text('Block User', style: TextStyle(color: CupertinoColors.destructiveRed)),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatColumn(String label, String value, Color textColor, Color subColor, {Color? valueColor, IconData? icon}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -149,6 +187,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         border: null,
         previousPageTitle: 'Back',
         middle: Text(username, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+        trailing: !_isOwnProfile 
+          ? GestureDetector(
+              onTap: _showUserActionSheet,
+              child: Icon(CupertinoIcons.ellipsis, color: textColor, size: 22),
+            )
+          : null,
       ),
       child: SafeArea(
         child: CustomScrollView(

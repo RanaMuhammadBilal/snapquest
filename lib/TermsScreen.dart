@@ -13,11 +13,11 @@ class TermsScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("• ", style: TextStyle(fontSize: 16, color: textColor.withOpacity(0.8))),
+          Text("• ", style: TextStyle(fontSize: 16, color: textColor.withValues(alpha:0.8))),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9), height: 1.4),
+              style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9), height: 1.4),
             ),
           ),
         ],
@@ -70,7 +70,7 @@ class TermsScreen extends StatelessWidget {
               boxShadow: [
                 BoxShadow(
                   //  Subtle shadow that fades in dark mode
-                  color: isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.05),
+                  color: isDark ? Colors.black.withValues(alpha:0.2) : Colors.black.withValues(alpha:0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 5),
                 ),
@@ -93,12 +93,12 @@ class TermsScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 Text(
                   "Welcome to SnapQuest! By creating an account or using our app, you agree to the following Terms & Conditions. Please read them carefully.",
-                  style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9), height: 1.4),
+                  style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9), height: 1.4),
                 ),
 
                 // --- 1. Acceptance of Terms ---
                 _buildSectionHeader("1. Acceptance of Terms", textColor),
-                Text("By registering on SnapQuest, you confirm that:", style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9))),
+                Text("By registering on SnapQuest, you confirm that:", style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9))),
                 const SizedBox(height: 12),
                 _buildBullet("You are at least 13 years old.", textColor),
                 _buildBullet("You agree to follow these Terms and our Privacy Policy.", textColor),
@@ -113,7 +113,7 @@ class TermsScreen extends StatelessWidget {
 
                 // --- 3. User Conduct ---
                 _buildSectionHeader("3. User Conduct", textColor),
-                Text("You agree not to:", style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9))),
+                Text("You agree not to:", style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9))),
                 const SizedBox(height: 12),
                 _buildBullet("Post illegal, abusive, or harmful content.", textColor),
                 _buildBullet("Harass, threaten, or impersonate others.", textColor),
@@ -133,14 +133,14 @@ class TermsScreen extends StatelessWidget {
                 _buildSectionHeader("5. Termination", textColor),
                 Text(
                   "We may suspend or delete accounts that violate these Terms. You may delete your account anytime from settings.",
-                  style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9), height: 1.4),
+                  style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9), height: 1.4),
                 ),
 
                 // --- 6. Contact Us ---
                 _buildSectionHeader("6. Contact Us", textColor),
                 Text(
                   "If you have questions about these Terms, reach out:",
-                  style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.9)),
+                  style: TextStyle(fontSize: 15, color: textColor.withValues(alpha:0.9)),
                 ),
                 const SizedBox(height: 16),
                 Container(

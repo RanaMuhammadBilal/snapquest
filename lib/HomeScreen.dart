@@ -13,6 +13,7 @@ import '../../Provider/ThemeProvider.dart';
 import 'Screens/Tabs/ActivityScreen.dart';
 import 'Screens/Tabs/HomeFeed.dart';
 import 'Screens/Tabs/SearchScreen.dart';
+import 'SupabaseService.dart';
 
 final GlobalKey<HomeScreenState> homeScreenKey = GlobalKey<HomeScreenState>();
 
@@ -42,8 +43,8 @@ class HomeScreenState extends State<HomeScreen> {
 
   @override
   void initState() {
-    //  REMOVED hardcoded SystemChrome here. It is now handled dynamically in the build method!
     super.initState();
+    SupabaseService().setupFCM();
   }
 
   @override

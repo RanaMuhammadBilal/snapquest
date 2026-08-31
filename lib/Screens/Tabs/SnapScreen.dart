@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -124,10 +125,11 @@ class _SnapScreenState extends State<SnapScreen> {
   Future<void> _takePhoto() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized) return;
     try {
+      HapticFeedback.mediumImpact(); // Added Haptic Feedback
       final XFile photo = await _cameraController!.takePicture();
       File imageFile = File(photo.path);
       if (_selectedCameraIndex == 1) imageFile = await _flipImageHorizontally(imageFile);
-      _goToPreview(imageFile);
+      _goToPreview(imageFile, isTempFile: true);
     } catch (e) { debugPrint("Take Photo Error: $e"); }
   }
 
@@ -164,12 +166,13 @@ class _SnapScreenState extends State<SnapScreen> {
     setState(() => _mediaList = media);
   }
 
-  void _goToPreview(File file) {
+  void _goToPreview(File file, {bool isTempFile = false}) {
     Navigator.push(context, CupertinoPageRoute(
       builder: (context) => PostPreviewScreen(
         imageFile: file,
         colorMatrix: _filters[_selectedFilterIndex]["matrix"],
         isBeautyMode: _isBeautyMode,
+        isTempFile: isTempFile,
       ),
     ));
   }
@@ -306,7 +309,7 @@ class _SnapScreenState extends State<SnapScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+                                    border: Border.all(color: Colors.white.withValues(alpha:0.6), width: 1.5),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(_selectedLiveSticker!, style: TextStyle(fontSize: 60 * _stickerScale, height: 1.0)),
@@ -583,7 +586,9 @@ class PostPreviewScreen extends StatefulWidget {
   final List<double> colorMatrix;
   final bool isBeautyMode;
 
-  const PostPreviewScreen({super.key, this.isBeautyMode = false, required this.imageFile, required this.colorMatrix});
+  final bool isTempFile;
+
+  const PostPreviewScreen({super.key, this.isBeautyMode = false, required this.imageFile, required this.colorMatrix, this.isTempFile = false});
   @override
   State<PostPreviewScreen> createState() => _PostPreviewScreenState();
 }
@@ -599,21 +604,34 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
     _currentImage = widget.imageFile;
   }
 
+  final List<File> _tempFiles = [];
+
   @override
-  void dispose() { _captionController.dispose(); super.dispose(); }
+  void dispose() {
+    _captionController.dispose();
+    if (widget.isTempFile && widget.imageFile.existsSync()) {
+      try { widget.imageFile.deleteSync(); } catch (_) {}
+    }
+    for (var f in _tempFiles) {
+      if (f.existsSync()) {
+        try { f.deleteSync(); } catch (_) {}
+      }
+    }
+    super.dispose();
+  }
 
   void _openEditor() async {
     await Navigator.push(context, MaterialPageRoute(
       builder: (context) => ProImageEditor.file(_currentImage, callbacks: ProImageEditorCallbacks(
         onImageEditingComplete: (Uint8List bytes) async {
           final tempDir = Directory.systemTemp;
-          final editedFile = await File('${tempDir.path}/edited_snap.jpg').writeAsBytes(bytes);
-          setState(() => _currentImage = editedFile);
-          if (mounted) Navigator.pop(context);
+          final editedFile = await File('${tempDir.path}/edited_snap_${DateTime.now().millisecondsSinceEpoch}.jpg').writeAsBytes(bytes);
+          _tempFiles.add(editedFile);
+          if (mounted) setState(() => _currentImage = editedFile);
+          if (context.mounted) Navigator.pop(context);
         },
       )),
-    ),
-    );
+    ));
   }
 
   Future<void> _shareSnap() async {

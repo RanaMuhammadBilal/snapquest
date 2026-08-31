@@ -1,25 +1,49 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PostProvider extends ChangeNotifier {
   List<Map<String, dynamic>> posts = [];
   bool isLoading = true;
+  bool isFetchingMore = false;
+  bool hasMore = true;
+  int _offset = 0;
+  final int _limit = 10;
 
   PostProvider() {
-    fetchFeed();
+    fetchFeed(refresh: true);
   }
 
-  Future<void> fetchFeed() async {
+  Future<void> fetchFeed({bool refresh = false}) async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
 
+    if (refresh) {
+      _offset = 0;
+      hasMore = true;
+      isLoading = true;
+      notifyListeners();
+    } else if (!hasMore || isFetchingMore) {
+      return;
+    } else {
+      isFetchingMore = true;
+      notifyListeners();
+    }
+
     try {
-      // 1. Fetch all posts and join their profile data
+      // 1. Fetch posts with pagination
       final postsResponse = await Supabase.instance.client
           .from('posts')
-          .select('*, profiles(*)');
+          .select('*, profiles(*)')
+          .order('created_at', ascending: false)
+          .range(_offset, _offset + _limit - 1);
+
+      if (postsResponse.isEmpty) {
+        hasMore = false;
+        return;
+      }
 
       // 2. Fetch the list of user IDs you currently follow
       final followingResponse = await Supabase.instance.client
@@ -41,8 +65,23 @@ class PostProvider extends ChangeNotifier {
           .map((row) => row['following_id'].toString())
           .toSet();
 
-      // 3. Map data and inject the 'is_following' and 'is_me' status
-      List<Map<String, dynamic>> rawPosts = List<Map<String, dynamic>>.from(postsResponse);
+      // 3. Fetch blocked users (both ways)
+      final blocksResponse = await Supabase.instance.client
+          .from('blocks')
+          .select('blocker_id, blocked_id')
+          .or('blocker_id.eq.$currentUserId,blocked_id.eq.$currentUserId');
+          
+      final Set<String> blockedUserIds = blocksResponse.map((row) {
+        return row['blocker_id'] == currentUserId ? row['blocked_id'].toString() : row['blocker_id'].toString();
+      }).toSet();
+
+      // 4. Map data and inject the 'is_following' and 'is_me' status, filtering out blocks
+      List<Map<String, dynamic>> rawPosts = [];
+      for (var post in postsResponse) {
+        final authorId = post['user_id'].toString();
+        if (blockedUserIds.contains(authorId)) continue;
+        rawPosts.add(Map<String, dynamic>.from(post));
+      }
 
       for (var post in rawPosts) {
         final authorId = post['user_id'];
@@ -51,11 +90,10 @@ class PostProvider extends ChangeNotifier {
         post['has_liked'] = likedPostIds.contains(post['id']); //  NEW: Did I like this?
       }
 
-      //  4. THE CORRECTED ALGORITHM: 3-Tier Priority + Date Sorting
       // 4. THE TIME-FIRST ALGORITHM: Date Sorting + 3-Tier Tie-Breaker
       rawPosts.sort((a, b) {
-        DateTime dateA = DateTime.parse(a['created_at']);
-        DateTime dateB = DateTime.parse(b['created_at']);
+        DateTime dateA = DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        DateTime dateB = DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
 
         // Priority 1: Strictly by Newest Date (Descending)
         int dateComparison = dateB.compareTo(dateA);
@@ -76,21 +114,32 @@ class PostProvider extends ChangeNotifier {
         return 0;
       });
 
-      posts = rawPosts;
+      if (refresh) {
+        posts = rawPosts;
+      } else {
+        posts.addAll(rawPosts);
+      }
+      
+      _offset += postsResponse.length; // Ensure offset is incremented correctly
+
+      if (postsResponse.length < _limit) {
+        hasMore = false;
+      }
+      
     } catch (e) {
       debugPrint("Error fetching feed: $e");
     } finally {
       isLoading = false;
+      isFetchingMore = false;
       notifyListeners();
     }
   }
 
   // Refresh method for pull-to-refresh
   Future<void> refreshFeed() async {
-    isLoading = true;
-    notifyListeners();
-    await fetchFeed();
+    await fetchFeed(refresh: true);
   }
+
   //  Return a String so we know exactly WHAT went wrong
   Future<String?> uploadSnap(File imageFile, String caption) async {
     final user = Supabase.instance.client.auth.currentUser;
@@ -99,8 +148,28 @@ class PostProvider extends ChangeNotifier {
     try {
       final String fileName = '${DateTime.now().millisecondsSinceEpoch}_${user.id}.jpg';
 
-      await Supabase.instance.client.storage.from('snaps').upload(fileName, imageFile);
+      // 🛠️ Compress the image before uploading
+      final tempDir = Directory.systemTemp;
+      final targetPath = '${tempDir.path}/compressed_$fileName';
+      
+      var compressedFile = await FlutterImageCompress.compressAndGetFile(
+        imageFile.absolute.path, 
+        targetPath,
+        quality: 70, // 70% quality usually reduces 5MB to ~300KB
+        minWidth: 1080,
+        minHeight: 1080,
+      );
+
+      // Fallback to original if compression fails
+      File fileToUpload = compressedFile != null ? File(compressedFile.path) : imageFile;
+
+      await Supabase.instance.client.storage.from('snaps').upload(fileName, fileToUpload);
       final String imageUrl = Supabase.instance.client.storage.from('snaps').getPublicUrl(fileName);
+
+      // Clean up compressed temp file
+      if (compressedFile != null && File(compressedFile.path).existsSync()) {
+        File(compressedFile.path).deleteSync();
+      }
 
       final newSnap = await Supabase.instance.client.from('posts').insert({
         'user_id': user.id,
@@ -117,6 +186,13 @@ class PostProvider extends ChangeNotifier {
 
       posts.insert(0, newSnap);
       notifyListeners();
+      
+      // Update the user's streak
+      try {
+        await Supabase.instance.client.rpc('update_streak', params: {'user_uuid': user.id});
+      } catch (e) {
+        debugPrint("Error updating streak: $e");
+      }
 
       return null; // Null means Success!
 

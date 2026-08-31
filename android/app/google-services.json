@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1008647566966",
+    "project_id": "snapquest-27484",
+    "storage_bucket": "snapquest-27484.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1008647566966:android:e718f91f388bd8557ad157",
+        "android_client_info": {
+          "package_name": "com.bildroid.snapquest.snap_quest"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3wLx4idY3yq0dLErURIF9n9C3hVZdpVk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

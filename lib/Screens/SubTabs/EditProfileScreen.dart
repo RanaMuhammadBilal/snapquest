@@ -235,6 +235,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  void _confirmDeleteAccount() {
+    final textColor = CupertinoColors.label.resolveFrom(context);
+    showCupertinoDialog(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: Text("Delete Account", style: TextStyle(color: CupertinoColors.destructiveRed.resolveFrom(context))),
+        content: Text(
+          "Are you sure you want to permanently delete your account? This action cannot be undone, and all your data will be lost.",
+          style: TextStyle(color: textColor),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text("Cancel"),
+            onPressed: () => Navigator.pop(context),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () async {
+              Navigator.pop(context); // Close dialog
+              // Show loading overlay
+              showCupertinoDialog(
+                context: this.context,
+                barrierDismissible: false,
+                builder: (c) => const Center(child: CupertinoActivityIndicator(radius: 20)),
+              );
+              
+              final success = await SupabaseService().deleteAccount(this.context);
+              
+              if (mounted) {
+                Navigator.pop(this.context); // Remove loading
+                if (!success) {
+                  _uiHelper.showCustomSnackBar(this.context, "Failed to delete account. Please try again.");
+                }
+              }
+            },
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBioField(ThemeProvider tp) {
     final textColor = CupertinoColors.label.resolveFrom(context);
     return Column(
@@ -359,6 +401,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   const SizedBox(height: 20),
                   Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("BIO", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: subHeaderColor))),
                   _buildBioField(tp),
+                  const SizedBox(height: 40),
+                  
+                  // 🛠️ DELETE ACCOUNT SECTION
+                  Center(
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      color: CupertinoColors.destructiveRed.resolveFrom(context).withValues(alpha: 0.1),
+                      onPressed: () => _confirmDeleteAccount(),
+                      child: Text(
+                        "Delete Account",
+                        style: TextStyle(
+                          color: CupertinoColors.destructiveRed.resolveFrom(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),

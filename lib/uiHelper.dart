@@ -2,15 +2,18 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'Provider/PostProvider.dart';
 import 'Provider/ThemeProvider.dart'; //  Added ThemeProvider
 import 'Screens/SubTabs/CommentsSheet.dart';
 import 'Screens/SubTabs/UserProfileScreen.dart';
+import 'SupabaseService.dart';
 
 class UiHelper {
   //  HELPER: Get dynamic colors based on theme type
@@ -181,19 +184,38 @@ class PostCard extends StatefulWidget {
   State<PostCard> createState() => _PostCardState();
 }
 
-class _PostCardState extends State<PostCard> {
+class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin {
   bool _isExpanded = false;
   late bool _isLiked;
   late int _likeCount;
-  late int _commentCount;
   late bool _isFollowing;
   late bool _isMe;
   bool _isFollowLoading = false;
+  bool _isLikeLoading = false;
+  
+  late AnimationController _heartAnimController;
+  late Animation<double> _heartScale;
+  bool _showBigHeart = false;
 
   @override
   void initState() {
     super.initState();
     _syncStateWithWidget();
+    
+    _heartAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _heartScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.2), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.2, end: 1.0), weight: 50),
+    ]).animate(CurvedAnimation(parent: _heartAnimController, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _heartAnimController.dispose();
+    super.dispose();
   }
 
   @override
@@ -207,24 +229,40 @@ class _PostCardState extends State<PostCard> {
   void _syncStateWithWidget() {
     _isLiked = widget.post['has_liked'] ?? false;
     _likeCount = int.tryParse(widget.post['like_count']?.toString() ?? '0') ?? 0;
-    _commentCount = int.tryParse(widget.post['comment_count']?.toString() ?? '0') ?? 0;
     _isFollowing = widget.post['is_following'] ?? false;
     _isMe = widget.post['is_me'] ?? false;
   }
 
-  void _toggleLike() {
+  Future<void> _handleDoubleTapLike() async {
+    if (!_isLiked) {
+      HapticFeedback.mediumImpact();
+      _toggleLike();
+    }
+    setState(() => _showBigHeart = true);
+    await _heartAnimController.forward();
+    await Future.delayed(const Duration(milliseconds: 400));
+    await _heartAnimController.reverse();
+    if (mounted) setState(() => _showBigHeart = false);
+  }
+
+  Future<void> _toggleLike() async {
+    if (_isLikeLoading) return;
+    HapticFeedback.lightImpact(); // Add Haptic Feedback
     final postId = widget.post['id'];
     final postOwnerId = widget.post['user_id'];
     if (postId == null) return;
     final bool wasLiked = _isLiked;
     setState(() {
+      _isLikeLoading = true;
       _isLiked = !_isLiked;
       _isLiked ? _likeCount++ : _likeCount--;
     });
-    Provider.of<PostProvider>(context, listen: false).toggleLike(postId, postOwnerId, wasLiked);
+    await Provider.of<PostProvider>(context, listen: false).toggleLike(postId, postOwnerId, wasLiked);
+    if (mounted) setState(() => _isLikeLoading = false);
   }
 
   Future<void> _toggleFollow() async {
+    HapticFeedback.lightImpact(); // Add Haptic Feedback
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final targetUserId = widget.post['user_id'];
     if (currentUserId == null || targetUserId == null) return;
@@ -246,14 +284,49 @@ class _PostCardState extends State<PostCard> {
 
   String _formatTimeAgo(String? timestamp) {
     if (timestamp == null) return '';
-    final date = DateTime.parse(timestamp).toLocal();
-    Duration difference = DateTime.now().difference(date);
-    if (difference.isNegative) difference = difference.abs();
-    if (difference.inSeconds < 60) return difference.inSeconds < 5 ? 'Just now' : '${difference.inSeconds} seconds ago';
-    if (difference.inMinutes < 60) return '${difference.inMinutes} minutes ago';
-    if (difference.inHours < 24) return '${difference.inHours} hours ago';
-    if (difference.inDays < 7) return '${difference.inDays} days ago';
-    return '${(difference.inDays / 7).floor()} weeks ago';
+    final parsedTime = DateTime.tryParse(timestamp);
+    if (parsedTime == null) return '';
+    final difference = DateTime.now().difference(parsedTime);
+    if (difference.inDays > 0) return "${difference.inDays}d";
+    if (difference.inHours > 0) return "${difference.inHours}h";
+    if (difference.inMinutes > 0) return "${difference.inMinutes}m";
+    return "Just now";
+  }
+
+  void _showPostActionSheet() {
+    if (_isMe) return; // Don't show for own posts or maybe show delete?
+    showCupertinoModalPopup(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              SupabaseService().reportContent(
+                reportedUserId: widget.post['user_id'],
+                postId: widget.post['id'],
+                reason: 'Inappropriate content',
+              );
+              UiHelper().showCustomSnackBar(context, "Post reported. We will review it shortly.");
+            },
+            child: const Text('Report Post', style: TextStyle(color: CupertinoColors.destructiveRed)),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              SupabaseService().blockUser(widget.post['user_id']);
+              UiHelper().showCustomSnackBar(context, "User blocked. You will not see their posts anymore.");
+            },
+            child: const Text('Block User', style: TextStyle(color: CupertinoColors.destructiveRed)),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -338,30 +411,49 @@ class _PostCardState extends State<PostCard> {
                     ),
                   ),
                 ],
+                const Spacer(),
+                GestureDetector(
+                  onTap: _showPostActionSheet,
+                  child: Icon(CupertinoIcons.ellipsis, color: textColor),
+                ),
               ],
             ),
           ),
 
           // --- IMAGE SECTION ---
           if (imageUrl.isNotEmpty)
-            AspectRatio(
-              aspectRatio: 4 / 5,
-              child: CachedNetworkImage(
-                imageUrl: imageUrl,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(color: CupertinoColors.systemFill.resolveFrom(context), child: const Center(child: CupertinoActivityIndicator())),
-                errorWidget: (context, url, error) => Container(
-                  color: CupertinoColors.systemFill.resolveFrom(context),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(CupertinoIcons.exclamationmark_triangle, size: 40, color: subTextColor),
-                      const SizedBox(height: 8),
-                      Text("Image not available", style: TextStyle(color: subTextColor)),
-                    ],
+            GestureDetector(
+              onDoubleTap: _handleDoubleTapLike,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 4 / 5,
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Container(color: CupertinoColors.systemFill.resolveFrom(context), child: const Center(child: CupertinoActivityIndicator())),
+                      errorWidget: (context, url, error) => Container(color: CupertinoColors.systemFill.resolveFrom(context), child: const Center(child: Icon(CupertinoIcons.exclamationmark_circle, color: CupertinoColors.systemGrey))),
+                    ),
                   ),
-                ),
+                  if (_showBigHeart)
+                    ScaleTransition(
+                      scale: _heartScale,
+                      child: const Icon(
+                        CupertinoIcons.heart_fill,
+                        color: Colors.white,
+                        size: 100,
+                        shadows: [
+                          Shadow(
+                            blurRadius: 20,
+                            color: Colors.black45,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             )
           else
@@ -489,6 +581,85 @@ class _PostCardState extends State<PostCard> {
             child: Text(timeAgo, style: const TextStyle(color: CupertinoColors.systemGrey, fontSize: 12, fontWeight: FontWeight.w400)),
           ),
           const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+}
+
+class PostSkeleton extends StatelessWidget {
+  const PostSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = CupertinoTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final baseColor = isDark ? Colors.grey[850]! : Colors.grey[300]!;
+    final highlightColor = isDark ? Colors.grey[700]! : Colors.grey[100]!;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Row(
+              children: [
+                Shimmer.fromColors(
+                  baseColor: baseColor,
+                  highlightColor: highlightColor,
+                  child: const CircleAvatar(radius: 18, backgroundColor: Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Shimmer.fromColors(
+                  baseColor: baseColor,
+                  highlightColor: highlightColor,
+                  child: Container(width: 120, height: 14, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          // Image
+          Shimmer.fromColors(
+            baseColor: baseColor,
+            highlightColor: highlightColor,
+            child: AspectRatio(
+              aspectRatio: 4 / 5,
+              child: Container(color: Colors.white),
+            ),
+          ),
+          // Action Buttons
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+            child: Row(
+              children: [
+                const SizedBox(width: 8),
+                Shimmer.fromColors(baseColor: baseColor, highlightColor: highlightColor, child: const Icon(CupertinoIcons.heart, size: 28)),
+                const SizedBox(width: 16),
+                Shimmer.fromColors(baseColor: baseColor, highlightColor: highlightColor, child: const Icon(CupertinoIcons.chat_bubble, size: 28)),
+                const SizedBox(width: 16),
+                Shimmer.fromColors(baseColor: baseColor, highlightColor: highlightColor, child: const Icon(CupertinoIcons.paperplane, size: 28)),
+              ],
+            ),
+          ),
+          // Caption
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
+            child: Shimmer.fromColors(
+              baseColor: baseColor,
+              highlightColor: highlightColor,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(width: 200, height: 12, color: Colors.white),
+                  const SizedBox(height: 6),
+                  Container(width: 150, height: 12, color: Colors.white),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

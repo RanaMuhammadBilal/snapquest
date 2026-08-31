@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../Provider/PostProvider.dart';
@@ -34,6 +35,7 @@ class HomeFeedTab extends StatelessWidget {
           },
           body: RefreshIndicator(
             onRefresh: () async {
+              HapticFeedback.lightImpact();
               await provider.refreshFeed();
             },
             //  Adaptive colors for the refresh spinner
@@ -45,7 +47,11 @@ class HomeFeedTab extends StatelessWidget {
               behavior: const ScrollBehavior().copyWith(overscroll: false),
 
               child: provider.isLoading && provider.posts.isEmpty
-                  ? const Center(child: CupertinoActivityIndicator())
+                  ? ListView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: 3,
+                      itemBuilder: (context, index) => const PostSkeleton(),
+                    )
                   : provider.posts.isEmpty
                   ? ListView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -73,14 +79,32 @@ class HomeFeedTab extends StatelessWidget {
                   ),
                 ],
               )
-                  : ListView.builder(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                padding: EdgeInsets.zero,
-                itemCount: provider.posts.length,
-                itemBuilder: (context, i) => PostCard(post: provider.posts[i]),
-              ),
+                  : NotificationListener<ScrollNotification>(
+                      onNotification: (ScrollNotification scrollInfo) {
+                        if (scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
+                          if (!provider.isFetchingMore && provider.hasMore) {
+                            provider.fetchFeed();
+                          }
+                        }
+                        return false;
+                      },
+                      child: ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        padding: EdgeInsets.zero,
+                        itemCount: provider.posts.length + (provider.isFetchingMore ? 1 : 0),
+                        itemBuilder: (context, i) {
+                          if (i == provider.posts.length) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 20),
+                              child: Center(child: CupertinoActivityIndicator()),
+                            );
+                          }
+                          return PostCard(post: provider.posts[i]);
+                        },
+                      ),
+                    ),
             ),
           ),
         ),

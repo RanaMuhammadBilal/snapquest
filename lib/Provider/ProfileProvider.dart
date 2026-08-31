@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../SupabaseService.dart';
 import '../UiHelper.dart';
@@ -16,7 +17,9 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<void> fetchUserPosts() async {
     try {
-      final currentUserId = Supabase.instance.client.auth.currentUser!.id;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final currentUserId = user.id;
 
       // 1.  THE FIX: Fetch posts AND join the profile data!
       final response = await Supabase.instance.client
@@ -118,7 +121,10 @@ class ProfileProvider extends ChangeNotifier {
         return false;
       }
 
-      final userId = Supabase.instance.client.auth.currentUser!.id;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return false;
+      final userId = user.id;
+
       final oldAvatarUrl = userProfile?['avatar_url'];
 
       if (oldAvatarUrl != null && oldAvatarUrl.contains('avatars')) {
@@ -136,8 +142,25 @@ class ProfileProvider extends ChangeNotifier {
       final fileName = '${userId}_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
       final filePath = 'profiles/$fileName';
 
-      await Supabase.instance.client.storage.from('avatars').upload(filePath, imageFile);
+      // 🛠️ Compress Profile Picture
+      final tempDir = Directory.systemTemp;
+      final targetPath = '${tempDir.path}/compressed_avatar_$fileName';
+      var compressedFile = await FlutterImageCompress.compressAndGetFile(
+        imageFile.absolute.path, 
+        targetPath,
+        quality: 60,
+        minWidth: 512,
+        minHeight: 512,
+      );
+      
+      File fileToUpload = compressedFile != null ? File(compressedFile.path) : imageFile;
+
+      await Supabase.instance.client.storage.from('avatars').upload(filePath, fileToUpload);
       final newAvatarUrl = Supabase.instance.client.storage.from('avatars').getPublicUrl(filePath);
+      
+      if (compressedFile != null && File(compressedFile.path).existsSync()) {
+        File(compressedFile.path).deleteSync();
+      }
 
       await Supabase.instance.client.from('profiles').update({
         'avatar_url': newAvatarUrl

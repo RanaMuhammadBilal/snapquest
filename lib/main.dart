@@ -13,8 +13,15 @@ import 'Provider/SignInProvider.dart';
 import 'Provider/SignUpProvider.dart';
 import 'HomeScreen.dart';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'firebase_options.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   await dotenv.load(fileName: ".env");
   final String _baseUrl = dotenv.get('SUPABASE_URL',);
   final String _anonKey = dotenv.get('ANON_KEY',);
