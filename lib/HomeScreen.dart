@@ -44,7 +44,9 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    SupabaseService().setupFCM();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SupabaseService().setupFCM(context);
+    });
   }
 
   @override

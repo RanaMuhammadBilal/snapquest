@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../Provider/ProfileProvider.dart';
 import '../../Provider/ThemeProvider.dart'; //  Added ThemeProvider
+import '../../SupabaseService.dart';
+import '../../UiHelper.dart';
 import '../Tabs/ProfileScreen.dart';
-import '../../HomeScreen.dart';
+
 
 class UserProfileScreen extends StatefulWidget {
   final Map<String, dynamic> user;

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'Screens/Credentials/SignUpScreen.dart';
 import 'main.dart';
@@ -12,7 +13,7 @@ import 'main.dart';
 final supabase = Supabase.instance.client;
 
 class SupabaseService {
-  Future<void> setupFCM() async {
+  Future<void> setupFCM(BuildContext context) async {
     final user = supabase.auth.currentUser;
     if (user == null) return;
     
@@ -42,6 +43,33 @@ class SupabaseService {
           await supabase.from('profiles').update({'fcm_token': newToken}).eq('id', user.id);
         } catch (e) {}
       });
+    } else {
+      // User denied permissions. Check with permission_handler to see if permanently denied (Android 13+ behavior)
+      var status = await Permission.notification.status;
+      if (status.isPermanentlyDenied || status.isDenied) {
+        if (!context.mounted) return;
+        showCupertinoDialog(
+          context: context,
+          builder: (context) => CupertinoAlertDialog(
+            title: const Text('Enable Notifications'),
+            content: const Text('To know when your friends like your posts or follow you, please enable notifications in your phone settings.'),
+            actions: [
+              CupertinoDialogAction(
+                child: const Text('Later', style: TextStyle(color: CupertinoColors.systemGrey)),
+                onPressed: () => Navigator.pop(context),
+              ),
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                child: const Text('Go to Settings'),
+                onPressed: () {
+                  Navigator.pop(context);
+                  openAppSettings();
+                },
+              ),
+            ],
+          ),
+        );
+      }
     }
   }
 
