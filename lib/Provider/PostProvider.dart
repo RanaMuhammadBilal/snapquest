@@ -17,7 +17,13 @@ class PostProvider extends ChangeNotifier {
   }
 
   Future<void> fetchFeed({bool refresh = false}) async {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? currentUserId;
+    try {
+      currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (e) {
+      // Supabase is not initialized (e.g. during unit testing)
+      return;
+    }
     if (currentUserId == null) return;
 
     if (refresh) {
@@ -41,6 +47,9 @@ class PostProvider extends ChangeNotifier {
           .range(_offset, _offset + _limit - 1);
 
       if (postsResponse.isEmpty) {
+        if (refresh) {
+          posts = [];
+        }
         hasMore = false;
         return;
       }
@@ -90,29 +99,8 @@ class PostProvider extends ChangeNotifier {
         post['has_liked'] = likedPostIds.contains(post['id']); //  NEW: Did I like this?
       }
 
-      // 4. THE TIME-FIRST ALGORITHM: Date Sorting + 3-Tier Tie-Breaker
-      rawPosts.sort((a, b) {
-        DateTime dateA = DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-        DateTime dateB = DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-
-        // Priority 1: Strictly by Newest Date (Descending)
-        int dateComparison = dateB.compareTo(dateA);
-
-        if (dateComparison != 0) {
-          return dateComparison; // If dates are different, the newer post goes to the top
-        }
-
-        // Priority 2: If timestamps are EXACTLY the same, YOUR post goes on top
-        if (a['is_me'] && !b['is_me']) return -1;
-        if (!a['is_me'] && b['is_me']) return 1;
-
-        // Priority 3: If timestamps are the same and neither is yours, a FOLLOWED user goes on top
-        if (a['is_following'] && !b['is_following']) return -1;
-        if (!a['is_following'] && b['is_following']) return 1;
-
-        // If everything is exactly identical, keep their original order
-        return 0;
-      });
+      // 4. THE 3-TIER ALGORITHM
+      _sortPostList(rawPosts);
 
       if (refresh) {
         posts = rawPosts;
@@ -259,6 +247,31 @@ class PostProvider extends ChangeNotifier {
       return null;
     }
   }
+  void sortPostsByAlgorithm() {
+    _sortPostList(posts);
+  }
+
+  void _sortPostList(List<Map<String, dynamic>> listToSort) {
+    listToSort.sort((a, b) {
+      // Priority 1: is_me (My posts first)
+      final aIsMe = a['is_me'] == true;
+      final bIsMe = b['is_me'] == true;
+      if (aIsMe && !bIsMe) return -1;
+      if (!aIsMe && bIsMe) return 1;
+
+      // Priority 2: is_following (Followed users next)
+      final aIsFollowing = a['is_following'] == true;
+      final bIsFollowing = b['is_following'] == true;
+      if (aIsFollowing && !bIsFollowing) return -1;
+      if (!aIsFollowing && bIsFollowing) return 1;
+
+      // Priority 3: Time (Newest first) within the same tier
+      DateTime dateA = DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      DateTime dateB = DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return dateB.compareTo(dateA);
+    });
+  }
+
   Future<void> toggleLike(String postId, String postOwnerId, bool currentlyLiked) async {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
@@ -286,19 +299,21 @@ class PostProvider extends ChangeNotifier {
             'is_read': false,
           });
         }
-        final postIndex = posts.indexWhere((p) => p['id'] == postId);
-        if (postIndex != -1) {
-          final currentCount = int.tryParse(posts[postIndex]['like_count']?.toString() ?? '0') ?? 0;
+      }
 
-          // We create a "new" map instance so Flutter instantly recognizes the change
-          posts[postIndex] = {
-            ...posts[postIndex],
-            'has_liked': !currentlyLiked,
-            'like_count': currentlyLiked ? (currentCount > 0 ? currentCount - 1 : 0) : currentCount + 1,
-          };
+      // Update local posts list for BOTH like and unlike
+      final postIndex = posts.indexWhere((p) => p['id'] == postId);
+      if (postIndex != -1) {
+        final currentCount = int.tryParse(posts[postIndex]['like_count']?.toString() ?? '0') ?? 0;
 
-          notifyListeners(); // Tells the Home Feed to refresh this specific post!
-        }
+        // We create a "new" map instance so Flutter instantly recognizes the change
+        posts[postIndex] = {
+          ...posts[postIndex],
+          'has_liked': !currentlyLiked,
+          'like_count': currentlyLiked ? (currentCount > 0 ? currentCount - 1 : 0) : currentCount + 1,
+        };
+
+        notifyListeners(); // Tells the Home Feed to refresh this specific post!
       }
     } catch (e) {
       debugPrint("Error toggling like: $e");

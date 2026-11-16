@@ -238,21 +238,19 @@ class _CustomThemeBuilderScreenState extends State<CustomThemeBuilderScreen> {
                     Stack(
                       alignment: Alignment.center,
                       children: [
-                        // Checkered background pattern to show transparency
-                        Container(
-                          width: 90, height: 90,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            image: DecorationImage(image: AssetImage('assets/images/checkered_bg.png'), repeat: ImageRepeat.repeat, opacity: 0.1),
-                          ),
-                        ),
                         Container(
                           width: 90, height: 90,
                           decoration: BoxDecoration(
                             color: previewColor,
                             shape: BoxShape.circle,
                             border: Border.all(color: CupertinoColors.white, width: 3),
-                            boxShadow: [BoxShadow(color: previewColor)],
+                            boxShadow: [
+                              BoxShadow(
+                                color: previewColor.withOpacity(0.4),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
                           ),
                         ),
                       ],

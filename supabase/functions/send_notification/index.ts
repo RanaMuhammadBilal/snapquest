@@ -5,51 +5,44 @@ import { JWT } from "npm:google-auth-library@9"
 serve(async (req) => {
   try {
     const payload = await req.json()
-    // Payload from Supabase Webhook contains `record` and `table`
+    // We only care about the notifications table now!
+    if (payload.table !== 'notifications') {
+      return new Response("Not a notification, ignoring.", { status: 200 });
+    }
+
+    const { receiver_id, actor_id, type } = payload.record;
     
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    let receiverId = null;
+    // Get the receiver's FCM token
+    const { data: receiver } = await supabase.from('profiles').select('fcm_token').eq('id', receiver_id).single();
+    const fcmToken = receiver?.fcm_token;
+    if (!fcmToken) return new Response("No FCM token", { status: 200 });
+
+    // Determine the message body
     let title = 'SnapQuest';
     let body = 'You have a new notification!';
 
-    if (payload.table === 'post_likes') {
-      const { post_id, user_id: liker_id } = payload.record;
-      // Get the post owner
-      const { data: post } = await supabase.from('posts').select('user_id').eq('id', post_id).single();
-      if (!post) throw new Error("Post not found");
-      if (post.user_id === liker_id) return new Response("Liked own post, ignoring", { status: 200 }); // Ignore self-likes
+    if (type === 'like' || type === 'follow' || type === 'comment') {
+      const { data: actor } = await supabase.from('profiles').select('name').eq('id', actor_id).single();
+      const actorName = actor?.name || 'Someone';
       
-      receiverId = post.user_id;
+      if (type === 'like') body = `${actorName} liked your snap! ❤️`;
+      if (type === 'follow') body = `${actorName} started following you! 👤`;
+      if (type === 'comment') body = `${actorName} commented on your snap! 💬`;
+    } 
+    else if (type === 'streak_warning_6h') body = "⚠️ Only 6 hours left to save your Snap streak!";
+    else if (type === 'streak_warning_3h') body = "⏳ 3 hours left! Snap a pic to keep your streak alive.";
+    else if (type === 'streak_warning_1h') body = "🚨 1 hour left! Don't lose your streak!";
+    else if (type === 'streak_warning_10m') body = "🔥 10 MINUTES LEFT! Hurry up and snap!";
+    else if (type === 'streak_broken') body = "🧊 Oh no! Your streak has been broken.";
 
-      const { data: liker } = await supabase.from('profiles').select('name').eq('id', liker_id).single();
-      body = `${liker?.name || 'Someone'} liked your photo! ❤️`;
-
-    } else if (payload.table === 'follows') {
-      const { follower_id, following_id } = payload.record;
-      receiverId = following_id;
-      
-      const { data: follower } = await supabase.from('profiles').select('name').eq('id', follower_id).single();
-      body = `${follower?.name || 'Someone'} started following you! 👤`;
-    } else {
-      return new Response("Unknown table trigger", { status: 400 });
-    }
-
-    // Get receiver's FCM token
-    const { data: receiverProfile } = await supabase.from('profiles').select('fcm_token').eq('id', receiverId).single();
-    const fcmToken = receiverProfile?.fcm_token;
-
-    if (!fcmToken) {
-      return new Response("Receiver has no FCM token. Aborting.", { status: 200 });
-    }
-
-    // Authenticate with Firebase
+    // Authenticate with Firebase & Send
     const serviceAccountStr = Deno.env.get('FIREBASE_SERVICE_ACCOUNT');
     if (!serviceAccountStr) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT in Edge Function secrets.");
     const serviceAccount = JSON.parse(serviceAccountStr);
-
     const jwtClient = new JWT({
       email: serviceAccount.client_email,
       key: serviceAccount.private_key,
@@ -57,33 +50,25 @@ serve(async (req) => {
     });
     
     const tokens = await jwtClient.authorize();
-    const accessToken = tokens.access_token;
-
-    // Send the notification via Firebase HTTP v1 API
-    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`;
     
+    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`;
     const fcmResponse = await fetch(fcmUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${accessToken}`
+        'Authorization': `Bearer ${tokens.access_token}`
       },
       body: JSON.stringify({
         message: {
           token: fcmToken,
           notification: { title, body },
-          data: {
-             click_action: "FLUTTER_NOTIFICATION_CLICK"
-          }
+          data: { click_action: "FLUTTER_NOTIFICATION_CLICK" }
         }
       })
     });
 
-    const fcmData = await fcmResponse.json();
-    return new Response(JSON.stringify({ success: true, fcmData }), { headers: { "Content-Type": "application/json" } })
-
+    return new Response(JSON.stringify(await fcmResponse.json()), { headers: { "Content-Type": "application/json" } })
   } catch (err) {
-    console.error("Function error:", err);
-    return new Response(String(err?.message ?? err), { status: 500 })
+    return new Response(String(err), { status: 500 })
   }
 })

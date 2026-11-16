@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../SupabaseService.dart';
 
 class SignInProvider extends ChangeNotifier {
-  final SupabaseService _service = SupabaseService();
+  final SupabaseService _service;
+  
+  SignInProvider({SupabaseService? service}) : _service = service ?? SupabaseService();
+  
   bool isLoading = false;
   String? error;
 

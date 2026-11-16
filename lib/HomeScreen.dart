@@ -9,6 +9,7 @@ import 'package:snap_quest/Screens/Tabs/ProfileScreen.dart';
 import 'package:snap_quest/Screens/Tabs/SnapScreen.dart';
 import 'package:snap_quest/uiHelper.dart';
 import '../../Provider/NotificationProvider.dart';
+import '../../Provider/PostProvider.dart';
 import '../../Provider/ThemeProvider.dart';
 import 'Screens/Tabs/ActivityScreen.dart';
 import 'Screens/Tabs/HomeFeed.dart';
@@ -23,7 +24,7 @@ class HomeScreen extends StatefulWidget {
   State<StatefulWidget> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final CupertinoTabController _controller = CupertinoTabController();
   final ScrollController _homeScrollController = ScrollController();
   DateTime? currentBackPressTime;
@@ -35,18 +36,29 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SupabaseService().setupFCM(context);
+      Provider.of<PostProvider>(context, listen: false).fetchFeed(refresh: true);
+      Provider.of<NotificationProvider>(context, listen: false).fetchNotifications();
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _homeScrollController.dispose();
     super.dispose();
   }
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      SupabaseService().setupFCM(context);
-    });
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      SupabaseService().setupFCM(context, isAppResume: true);
+    }
   }
 
   @override

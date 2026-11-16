@@ -23,6 +23,13 @@ class SignInScreenState extends State<SignInScreen> {
     super.initState();
   }
 
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
   void showCupertinoMessage(BuildContext context, String title, String message) {
     final textColor = CupertinoColors.label.resolveFrom(context);
     showCupertinoDialog(
@@ -215,6 +222,7 @@ class SignInScreenState extends State<SignInScreen> {
                                         passwordController.text.trim(),
                                       );
 
+                                      if (!mounted) return;
                                       if (signInProvider.error == null) {
                                         Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
                                           CupertinoPageRoute(builder: (context) =>  HomeScreen()),

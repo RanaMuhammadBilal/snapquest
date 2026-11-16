@@ -147,55 +147,32 @@ class _NotificationTileState extends State<NotificationTile> {
   }
 
   Future<void> _checkIfFollowingBack() async {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final actorId = widget.notification['actor_id'];
-
-    if (currentUserId == null || actorId == null) return;
-
-    try {
-      final response = await Supabase.instance.client
-          .from('follows')
-          .select('id')
-          .eq('follower_id', currentUserId)
-          .eq('following_id', actorId)
-          .maybeSingle();
-
-      if (mounted) {
-        setState(() {
-          _isFollowing = response != null;
-          _isLoadingFollow = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _isLoadingFollow = false);
+    if (actorId == null) return;
+    
+    final isFollowing = await Provider.of<NotificationProvider>(context, listen: false).checkIfFollowingBack(actorId);
+    
+    if (mounted) {
+      setState(() {
+        _isFollowing = isFollowing;
+        _isLoadingFollow = false;
+      });
     }
   }
 
   Future<void> _toggleFollow() async {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     final actorId = widget.notification['actor_id'];
-
-    if (currentUserId == null || actorId == null) return;
+    if (actorId == null) return;
 
     setState(() => _isActionLoading = true);
+    
+    final newFollowingState = await Provider.of<NotificationProvider>(context, listen: false).toggleFollow(actorId, _isFollowing);
 
-    try {
-      if (_isFollowing) {
-        await Supabase.instance.client.from('follows').delete()
-            .eq('follower_id', currentUserId)
-            .eq('following_id', actorId);
-        setState(() => _isFollowing = false);
-      } else {
-        await Supabase.instance.client.from('follows').insert({
-          'follower_id': currentUserId,
-          'following_id': actorId,
-        });
-        setState(() => _isFollowing = true);
-      }
-    } catch (e) {
-      debugPrint("Error toggling follow: $e");
-    } finally {
-      if (mounted) setState(() => _isActionLoading = false);
+    if (mounted) {
+      setState(() {
+        _isFollowing = newFollowingState;
+        _isActionLoading = false;
+      });
     }
   }
 
@@ -207,50 +184,19 @@ class _NotificationTileState extends State<NotificationTile> {
       builder: (context) => const Center(child: CupertinoActivityIndicator(radius: 15)),
     );
 
-    try {
-      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final post = await Provider.of<NotificationProvider>(context, listen: false).fetchSinglePost(postId);
 
-      final Map<String, dynamic> post = await Supabase.instance.client
-          .from('posts')
-          .select('*, profiles(*)')
-          .eq('id', postId)
-          .single();
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
 
-      final likeRes = await Supabase.instance.client
-          .from('post_likes')
-          .select('id')
-          .eq('post_id', postId)
-          .eq('user_id', currentUserId!)
-          .maybeSingle();
-
-      final followRes = await Supabase.instance.client
-          .from('follows')
-          .select('id')
-          .eq('follower_id', currentUserId)
-          .eq('following_id', post['user_id'])
-          .maybeSingle();
-
-      post['is_me'] = currentUserId == post['user_id'];
-      post['has_liked'] = likeRes != null;
-      post['is_following'] = followRes != null;
-
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
-
-      if (mounted) {
-        Navigator.push(
-          context,
-          CupertinoPageRoute(
-            builder: (context) => SinglePostScreen(post: post),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint("Error fetching single post: $e");
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+    if (post != null && mounted) {
+      Navigator.push(
+        context,
+        CupertinoPageRoute(
+          builder: (context) => SinglePostScreen(post: post),
+        ),
+      );
     }
   }
 

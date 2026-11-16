@@ -27,6 +27,8 @@ class _SearchScreenState extends State<SearchScreen> {
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
+    setState(() {}); // Immediately update isSearching state
+
     final provider = Provider.of<SearchProvider>(context, listen: false);
 
     if (query.trim().isEmpty) {
@@ -187,7 +189,13 @@ class _UserSearchTileState extends State<UserSearchTile> {
   }
 
   Future<void> _checkFollowStatus() async {
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? currentUserId;
+    try {
+      currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingStatus = false);
+      return;
+    }
     final targetUserId = widget.user['id'];
 
     if (currentUserId == null || targetUserId == null || currentUserId == targetUserId) {
@@ -247,7 +255,10 @@ class _UserSearchTileState extends State<UserSearchTile> {
     final avatarUrl = widget.user['avatar_url'];
     final username = widget.user['username'] ?? 'user';
     final name = widget.user['name'] ?? '';
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? currentUserId;
+    try {
+      currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {}
     final bool isMe = currentUserId == widget.user['id'];
 
     //  Theme Resolution

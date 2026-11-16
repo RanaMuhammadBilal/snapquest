@@ -642,7 +642,9 @@ class _PostPreviewScreenState extends State<PostPreviewScreen> {
     final errorMessage = await provider.uploadSnap(_currentImage, _captionController.text.trim());
     if (mounted) {
       setState(() => _isUploading = false);
-      if (errorMessage == null) { Navigator.pop(context); Navigator.pop(context); }
+      if (errorMessage == null) {
+        Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+      }
       else {
         showCupertinoDialog(context: context, builder: (context) => CupertinoAlertDialog(
           title: const Text("Oops!"), content: Text(errorMessage),

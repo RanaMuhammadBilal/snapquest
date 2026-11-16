@@ -56,8 +56,12 @@ class SignUpScreenState extends State<SignUpScreen> {
 
   @override
   void dispose() {
+    nameController.dispose();
     emailController.dispose();
     usernameController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    otpController.dispose();
     _debounce?.cancel();
     super.dispose();
   }
@@ -126,12 +130,14 @@ class SignUpScreenState extends State<SignUpScreen> {
       ..text = 'Your verification code is $_generatedOtp';
     try {
       await send(message, smtpServer);
+      if (!mounted) return;
       setState(() => _otpSent = true);
       showCupertinoMessage(context, "Success", "OTP sent successfully to your email.");
     } catch (e) {
+      if (!mounted) return;
       showCupertinoMessage(context, "Error", "Failed to send OTP. Check your connection.");
     } finally {
-      setState(() => _isSendingOtp = false);
+      if (mounted) setState(() => _isSendingOtp = false);
     }
   }
 
@@ -362,8 +368,8 @@ class SignUpScreenState extends State<SignUpScreen> {
                                 password: passwordController.text,
                                 profilePic: profileImage,
                               );
+                              if (!mounted) return;
                               if (signUpProvider.error == null) {
-                                showCupertinoMessage(context, "Welcome!", "Account created successfully.");
                                 Navigator.pushReplacement(context, CupertinoPageRoute(builder: (_) => HomeScreen()));
                               } else {
                                 showCupertinoMessage(context, "Sign Up Failed", signUpProvider.error!);

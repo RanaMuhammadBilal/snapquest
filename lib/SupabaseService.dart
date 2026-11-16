@@ -2,75 +2,113 @@ import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:snap_quest/Screens/Credentials/SignInScreen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'Screens/Credentials/SignUpScreen.dart';
 import 'main.dart';
 
 final supabase = Supabase.instance.client;
 
 class SupabaseService {
-  Future<void> setupFCM(BuildContext context) async {
+  static bool _isDialogShowing = false;
+
+  Future<void> setupFCM(BuildContext context, {bool isAppResume = false}) async {
     final user = supabase.auth.currentUser;
     if (user == null) return;
-    
+
+    final status = await Permission.notification.status;
+
+    if (status.isGranted) {
+      // Permission already granted, save/refresh FCM token
+      await _saveFCMToken(user.id);
+      return;
+    }
+
+    if (status.isPermanentlyDenied) {
+      // User denied permission 2+ times on Android (or disabled it in device settings).
+      // On Android, the OS native dialog will NEVER be shown again.
+      // Show the custom dialog when user opens the app fresh (not repeatedly on app resume).
+      if (!isAppResume) {
+        if (!context.mounted) return;
+        _showEnableNotificationDialog(context);
+      }
+      return;
+    }
+
+    // If it's just an app resume, don't trigger the native permission prompt unexpectedly
+    if (isAppResume) return;
+
+    // 1st or 2nd time: trigger native OS permission dialog (iOS & Android 13+)
     FirebaseMessaging messaging = FirebaseMessaging.instance;
-    
-    // Request permission (mostly for iOS, Android 13+)
     NotificationSettings settings = await messaging.requestPermission(
       alert: true,
       badge: true,
       sound: true,
     );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized || settings.authorizationStatus == AuthorizationStatus.provisional) {
+    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional) {
+      await _saveFCMToken(user.id);
+    }
+  }
+
+  Future<void> _saveFCMToken(String userId) async {
+    try {
+      FirebaseMessaging messaging = FirebaseMessaging.instance;
       String? token = await messaging.getToken();
       if (token != null) {
-        try {
-          // Save to Supabase
-          await supabase.from('profiles').update({'fcm_token': token}).eq('id', user.id);
-        } catch (e) {
-          debugPrint('Error saving FCM token: $e');
-        }
+        await supabase.from('profiles').update({'fcm_token': token}).eq('id', userId);
       }
-      
+
       // Listen to token refreshes
       messaging.onTokenRefresh.listen((newToken) async {
         try {
-          await supabase.from('profiles').update({'fcm_token': newToken}).eq('id', user.id);
-        } catch (e) {}
+          await supabase.from('profiles').update({'fcm_token': newToken}).eq('id', userId);
+        } catch (e) {
+          debugPrint('Error saving refreshed FCM token: $e');
+        }
       });
-    } else {
-      // User denied permissions. Check with permission_handler to see if permanently denied (Android 13+ behavior)
-      var status = await Permission.notification.status;
-      if (status.isPermanentlyDenied || status.isDenied) {
-        if (!context.mounted) return;
-        showCupertinoDialog(
-          context: context,
-          builder: (context) => CupertinoAlertDialog(
-            title: const Text('Enable Notifications'),
-            content: const Text('To know when your friends like your posts or follow you, please enable notifications in your phone settings.'),
-            actions: [
-              CupertinoDialogAction(
-                child: const Text('Later', style: TextStyle(color: CupertinoColors.systemGrey)),
-                onPressed: () => Navigator.pop(context),
-              ),
-              CupertinoDialogAction(
-                isDefaultAction: true,
-                child: const Text('Go to Settings'),
-                onPressed: () {
-                  Navigator.pop(context);
-                  openAppSettings();
-                },
-              ),
-            ],
-          ),
-        );
-      }
+    } catch (e) {
+      debugPrint('Error saving FCM token: $e');
     }
+  }
+
+  void _showEnableNotificationDialog(BuildContext context) {
+    if (_isDialogShowing) return;
+    _isDialogShowing = true;
+
+    showCupertinoDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Enable Notifications'),
+        content: const Padding(
+          padding: EdgeInsets.only(top: 8.0),
+          child: Text(
+            'To know when your friends like your posts, comment on your snaps, or follow you, please enable notifications in your phone settings.',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text('Later', style: TextStyle(color: CupertinoColors.systemGrey)),
+            onPressed: () {
+              Navigator.of(dialogContext, rootNavigator: true).pop();
+            },
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            child: const Text('Go to Settings'),
+            onPressed: () async {
+              Navigator.of(dialogContext, rootNavigator: true).pop();
+              await openAppSettings();
+            },
+          ),
+        ],
+      ),
+    ).then((_) {
+      _isDialogShowing = false;
+    });
   }
 
   // Sign Up with Email

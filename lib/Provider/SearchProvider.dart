@@ -29,12 +29,16 @@ class SearchProvider extends ChangeNotifier {
 
     try {
       final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      if (currentUserId == null) {
+        _searchResults = [];
+        return;
+      }
 
       final response = await Supabase.instance.client
           .from('profiles')
           .select('*')
           .ilike('username', '%$query%') // Case-insensitive search
-          .neq('id', currentUserId!) // Don't show yourself
+          .neq('id', currentUserId) // Don't show yourself
           .limit(20);
 
       _searchResults = response;

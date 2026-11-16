@@ -67,7 +67,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   String _formatTimeAgo(String? timestamp) {
     if (timestamp == null) return '';
-    final date = DateTime.parse(timestamp).toLocal();
+    final date = DateTime.tryParse(timestamp)?.toLocal();
+    if (date == null) return '';
     Duration difference = DateTime.now().difference(date);
     if (difference.isNegative) difference = difference.abs();
 

@@ -105,6 +105,81 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> checkIfFollowingBack(String actorId) async {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    if (currentUserId == null) return false;
+
+    try {
+      final response = await Supabase.instance.client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', currentUserId)
+          .eq('following_id', actorId)
+          .maybeSingle();
+      return response != null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<bool> toggleFollow(String actorId, bool isCurrentlyFollowing) async {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    if (currentUserId == null) return isCurrentlyFollowing;
+
+    try {
+      if (isCurrentlyFollowing) {
+        await Supabase.instance.client.from('follows').delete()
+            .eq('follower_id', currentUserId)
+            .eq('following_id', actorId);
+        return false;
+      } else {
+        await Supabase.instance.client.from('follows').insert({
+          'follower_id': currentUserId,
+          'following_id': actorId,
+        });
+        return true;
+      }
+    } catch (e) {
+      debugPrint("Error toggling follow: $e");
+      return isCurrentlyFollowing;
+    }
+  }
+
+  Future<Map<String, dynamic>?> fetchSinglePost(String postId) async {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    if (currentUserId == null) return null;
+
+    try {
+      final Map<String, dynamic> post = await Supabase.instance.client
+          .from('posts')
+          .select('*, profiles(*)')
+          .eq('id', postId)
+          .single();
+
+      final likeRes = await Supabase.instance.client
+          .from('post_likes')
+          .select('id')
+          .eq('post_id', postId)
+          .eq('user_id', currentUserId)
+          .maybeSingle();
+
+      final followRes = await Supabase.instance.client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', currentUserId)
+          .eq('following_id', post['user_id'])
+          .maybeSingle();
+
+      post['is_me'] = currentUserId == post['user_id'];
+      post['has_liked'] = likeRes != null;
+      post['is_following'] = followRes != null;
+      return post;
+    } catch (e) {
+      debugPrint("Error fetching single post: $e");
+      return null;
+    }
+  }
+
   @override
   void dispose() {
     _realtimeChannel?.unsubscribe();
